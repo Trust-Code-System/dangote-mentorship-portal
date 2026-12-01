@@ -4,6 +4,7 @@ import { getCurrentUser, hasAnyRole } from '@/lib/auth/rbac';
 import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { AppShell, type AppShellLabels } from '@/components/shell/app-shell';
 import { buildAdminNavSections } from '@/lib/nav/sections';
+import { adminQuarterlyAssessmentsEnabled } from '@/features/assessments/admin-navigation';
 
 function initialsOf(name?: string | null, email?: string): string {
   const source = (name ?? email ?? '?').trim();
@@ -27,13 +28,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user) redirect('/login');
   if (!hasAnyRole(user, ADMIN_ROLES)) redirect('/dashboard');
 
-  const [tNav, tShell, tCommon] = await Promise.all([
+  const [tNav, tShell, tCommon, quarterlyEnabled] = await Promise.all([
     getTranslations('nav'),
     getTranslations('shell'),
     getTranslations('common'),
+    adminQuarterlyAssessmentsEnabled(user),
   ]);
 
-  const sections = await buildAdminNavSections(0, user.roles);
+  const sections = await buildAdminNavSections(0, user.roles, quarterlyEnabled);
 
   const labels: AppShellLabels = {
     brand: tCommon('appShortName'),

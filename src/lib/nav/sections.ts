@@ -12,6 +12,7 @@ import { defaultDashboardPath } from '@/lib/auth/roles';
 export async function buildAdminNavSections(
   unread: number,
   roles: RoleName[] = [],
+  quarterlyEnabled = true,
 ): Promise<NavSection[]> {
   const [
     t,
@@ -31,6 +32,7 @@ export async function buildAdminNavSections(
     tReports,
     tNewsletters,
     tEngagement,
+    tMonthly,
   ] = await Promise.all([
     getTranslations('admin'),
     getTranslations('imports'),
@@ -49,6 +51,7 @@ export async function buildAdminNavSections(
     getTranslations('reports'),
     getTranslations('newsletters'),
     getTranslations('engagement'),
+    getTranslations('monthlyForm'),
   ]);
 
   // Platform settings are Super-Admin only (CLAUDE.md §4); hide the link from
@@ -67,7 +70,11 @@ export async function buildAdminNavSections(
         { href: '/admin/cohorts', label: t('cohorts'), icon: 'cohorts' },
         { href: '/admin/imports', label: tImports('title'), icon: 'imports' },
         { href: '/admin/forms', label: tForms('title'), icon: 'forms' },
-        { href: '/admin/assessments', label: tAssessments('adminTitle'), icon: 'assessment' },
+        {
+          href: quarterlyEnabled ? '/admin/assessments' : '/admin/assessments?type=MONTHLY',
+          label: quarterlyEnabled ? tAssessments('adminTitle') : tMonthly('navLabel'),
+          icon: quarterlyEnabled ? 'assessment' : 'monthly',
+        },
         { href: '/admin/reports', label: tReports('title'), icon: 'reports' },
         { href: '/admin/newsletters', label: tNewsletters('title'), icon: 'newsletters' },
         { href: '/admin/goals', label: tLists('navGoals'), icon: 'goals' },
@@ -114,6 +121,7 @@ export async function buildParticipantNavSections(
   roles: RoleName[],
   unread: number,
   unreadMessages = 0,
+  quarterlyEnabled = true,
 ): Promise<NavSection[]> {
   const [tNav, tShell, tAssessments, tReports, tMonthly] = await Promise.all([
     getTranslations('nav'),
@@ -172,12 +180,15 @@ export async function buildParticipantNavSections(
                     },
                   ]
                 : []),
-              // The quarterly assessment is owed by both sides of the pair.
-              {
-                href: '/assessment',
-                label: tAssessments('navLabel'),
-                icon: 'assessment' as const,
-              },
+              ...(quarterlyEnabled
+                ? [
+                    {
+                      href: '/assessment',
+                      label: tAssessments('navLabel'),
+                      icon: 'assessment' as const,
+                    },
+                  ]
+                : []),
               { href: '/mid-term-review', label: tNav('midTermReview'), icon: 'midterm' as const },
               { href: '/final-review', label: tNav('finalReview'), icon: 'final' as const },
               { href: '/reports', label: tReports('navLabel'), icon: 'reports' as const },
