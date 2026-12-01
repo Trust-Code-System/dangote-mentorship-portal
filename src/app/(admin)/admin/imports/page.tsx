@@ -4,7 +4,14 @@ import { CohortStatus } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { UploadForm } from './upload-form';
 
 export default async function ImportsPage() {
@@ -26,7 +33,16 @@ export default async function ImportsPage() {
 
   return (
     <section className="space-y-6">
-      <h1 className="font-display text-h1 font-semibold tracking-tight text-ink">{t('title')}</h1>
+      <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">{t('title')}</h1>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+        <p className="text-muted-foreground text-sm">
+          Have a reviewed mentor–mentee matching workbook?
+        </p>
+        <Button asChild variant="outline">
+          <Link href="/admin/imports/pairings">Import assigned pairings</Link>
+        </Button>
+      </div>
 
       <UploadForm cohorts={cohorts} />
 

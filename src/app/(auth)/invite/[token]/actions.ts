@@ -59,10 +59,27 @@ export async function acceptInvite(
   const email = invite.email.toLowerCase();
   const passwordHash = await hashPassword(parsed.data.password);
 
-  await prisma.$transaction(async (tx) => {
+  const accepted = await prisma.$transaction(async (tx) => {
+    const account = await tx.user.findUnique({
+      where: { email },
+      select: { isActive: true, deletedAt: true },
+    });
+    if (account && (!account.isActive || account.deletedAt)) return false;
+    // Claim the still-pending token atomically before changing credentials. A
+    // concurrent acceptance or revocation must not reuse a single-use link.
+    const claimed = await tx.invite.updateMany({
+      where: {
+        id: invite.id,
+        status: InviteStatus.PENDING,
+        deletedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      data: { status: InviteStatus.ACCEPTED, acceptedAt: new Date() },
+    });
+    if (claimed.count !== 1) return false;
     const user = await tx.user.upsert({
       where: { email },
-      update: { name: parsed.data.name, passwordHash, isActive: true, emailVerified: new Date() },
+      update: { name: parsed.data.name, passwordHash, emailVerified: new Date() },
       create: { email, name: parsed.data.name, passwordHash, emailVerified: new Date() },
     });
 
@@ -95,7 +112,10 @@ export async function acceptInvite(
       },
       tx,
     );
+    return true;
   });
+
+  if (!accepted) return { error: 'invalid' };
 
   try {
     await signIn('credentials', {
