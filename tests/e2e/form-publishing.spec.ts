@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
-import { hash } from 'bcryptjs';
+import bcrypt from 'bcryptjs';
 import { signInForAudit } from './helpers/session';
 
 test('publishing and unpublishing a review changes the participant screen', async ({
@@ -11,7 +11,7 @@ test('publishing and unpublishing a review changes the participant screen', asyn
   if (!/localhost|127\.0\.0\.1/.test(process.env.DATABASE_URL ?? ''))
     throw new Error('Publishing fixtures require isolated CI Postgres.');
   const db = new PrismaClient();
-  const participantContext = await browser.newContext();
+  const participantContext = await browser.newContext({ baseURL: 'http://localhost:3001' });
   let cohortId: string | undefined;
   try {
     const programme = await db.programme.findFirstOrThrow({ where: { deletedAt: null } });
@@ -32,7 +32,7 @@ test('publishing and unpublishing a review changes the participant screen', asyn
       data: {
         email: `publishing-mentee-${cohort.id}@example.test`,
         name: 'Publishing mentee',
-        passwordHash: await hash(password, 10),
+        passwordHash: await bcrypt.hash(password, 10),
       },
     });
     const role = await db.role.findUniqueOrThrow({ where: { name: 'MENTEE' } });
