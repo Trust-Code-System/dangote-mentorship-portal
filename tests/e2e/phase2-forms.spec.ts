@@ -52,9 +52,10 @@ test.describe('2026/2027 source forms', () => {
       await page.goto(`/admin/forms/${ids.get(source.code)}/preview`);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(source.title);
       await expect(page.getByText('Section 1: About you', { exact: true })).toBeVisible();
-      await expect(
-        page.getByLabel(/Date mentorship officially started/),
-      ).toHaveAttribute('type', 'date');
+      await expect(page.getByLabel(/Date mentorship officially started/)).toHaveAttribute(
+        'type',
+        'date',
+      );
       await expect(page.getByRole('button', { name: /submit/i })).toBeDisabled();
       await expect(page.getByText(/Note for reviewers|Next steps once approved/)).toHaveCount(0);
       expect(await db.formResponse.count({ where: { formId: ids.get(source.code)! } })).toBe(
@@ -79,6 +80,38 @@ test.describe('2026/2027 source forms', () => {
     await expect(page.getByRole('button', { name: /save goal/i })).toBeDisabled();
     await page.goto('/programme-concerns');
     await expect(page.getByRole('heading', { name: '404', exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Confidential review follow-up', exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Confidential review follow-up', exact: true }),
+    ).toHaveCount(0);
+  });
+
+  test('an opted-out stream has no quarterly assessment tab or admin sidebar entry', async ({
+    page,
+  }) => {
+    await db.featureFlag.upsert({
+      where: { key_cohortId: { key: 'quarterly_assessments_disabled', cohortId } },
+      create: { cohortId, key: 'quarterly_assessments_disabled', enabled: true },
+      update: { enabled: true },
+    });
+    await db.cohort.update({ where: { id: cohortId }, data: { status: 'ACTIVE' } });
+    try {
+      await signInForAudit(page, 'admin@dangote.com', 'ChangeMe!2026');
+      await page.goto('/admin/assessments?type=QUARTERLY');
+      await expect(
+        page.getByRole('heading', { name: 'Monthly meeting forms', exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: 'Quarterly assessment', exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('link', { name: 'Quarterly assessments', exact: true }),
+      ).toHaveCount(0);
+      await page.goto('/notifications');
+      await expect(
+        page.getByRole('link', { name: 'Quarterly assessments', exact: true }),
+      ).toHaveCount(0);
+    } finally {
+      await db.cohort.update({ where: { id: cohortId }, data: { status: 'DRAFT' } });
+    }
   });
 });

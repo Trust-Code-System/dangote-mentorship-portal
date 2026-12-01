@@ -15,6 +15,8 @@ The owner confirmed a 16 November 2026 start, no programme end date yet, and Eng
 
 The two supplied D2 files are byte-identical and produce one mentor final form. Source filenames and SHA-256 hashes for the review documents are recorded in `src/features/forms/phase2-2026-2027.json`. Internal reviewer notes, blank approval/signature tables for the programme team, draft status text and indicative March/June dates are not participant questions. No external approval or signature is inferred from those documents.
 
+Quarterly assessments are disabled for this stream through its cohort-specific `quarterly_assessments_disabled` flag. Mentor and mentee navigation hides the assessment link, and direct participant access returns to the dashboard. Admin navigation shows monthly forms instead; the recurring-forms screen defaults to monthly and omits the quarterly tab. Older cohorts retain their own assessment policy and saved responses.
+
 The updated goal form captures basic information, key actions, deadline, success indicators, mentor support, challenges, commitment, review cadence, next review date and mentee digital acceptance. The existing authenticated mentor approval records mentor sign-off; a mentee cannot sign on a mentor's behalf. Optional Goal 2 is another goal record using the same workflow, so both appear in progress tracking.
 
 ## Confidential follow-up

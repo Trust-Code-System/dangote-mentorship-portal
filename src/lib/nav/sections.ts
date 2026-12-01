@@ -12,6 +12,7 @@ import { defaultDashboardPath } from '@/lib/auth/roles';
 export async function buildAdminNavSections(
   unread: number,
   roles: RoleName[] = [],
+  quarterlyEnabled = true,
 ): Promise<NavSection[]> {
   const [
     t,
@@ -31,6 +32,7 @@ export async function buildAdminNavSections(
     tReports,
     tNewsletters,
     tEngagement,
+    tMonthly,
   ] = await Promise.all([
     getTranslations('admin'),
     getTranslations('imports'),
@@ -49,6 +51,7 @@ export async function buildAdminNavSections(
     getTranslations('reports'),
     getTranslations('newsletters'),
     getTranslations('engagement'),
+    getTranslations('monthlyForm'),
   ]);
 
   // Platform settings are Super-Admin only (CLAUDE.md §4); hide the link from
@@ -67,7 +70,11 @@ export async function buildAdminNavSections(
         { href: '/admin/cohorts', label: t('cohorts'), icon: 'cohorts' },
         { href: '/admin/imports', label: tImports('title'), icon: 'imports' },
         { href: '/admin/forms', label: tForms('title'), icon: 'forms' },
-        { href: '/admin/assessments', label: tAssessments('adminTitle'), icon: 'assessment' },
+        {
+          href: quarterlyEnabled ? '/admin/assessments' : '/admin/assessments?type=MONTHLY',
+          label: quarterlyEnabled ? tAssessments('adminTitle') : tMonthly('navLabel'),
+          icon: quarterlyEnabled ? 'assessment' : 'monthly',
+        },
         { href: '/admin/reports', label: tReports('title'), icon: 'reports' },
         { href: '/admin/newsletters', label: tNewsletters('title'), icon: 'newsletters' },
         { href: '/admin/goals', label: tLists('navGoals'), icon: 'goals' },

@@ -38,8 +38,6 @@ export default async function AdminAssessmentsPage({
   const { window: selectedWindowId, type } = await searchParams;
   // Two recurring mentee forms share this screen: the mandatory quarterly
   // assessment (gates the portal) and the monthly meeting form (reminders only).
-  const formType = type === ReviewType.MONTHLY ? ReviewType.MONTHLY : ReviewType.QUARTERLY;
-  const isMonthly = formType === ReviewType.MONTHLY;
 
   // Same convention as the other admin screens: act on the active cohort,
   // confined to the cohorts this admin may see.
@@ -60,19 +58,10 @@ export default async function AdminAssessmentsPage({
     );
   }
 
-  if (!isMonthly && !(await quarterlyAssessmentsEnabled(cohort.id))) {
-    return (
-      <section className="space-y-6">
-        <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">
-          {t('adminTitle')}
-        </h1>
-        <EmptyState title={t('disabledTitle')} description={t('disabledBody')} />
-        <Button asChild variant="outline">
-          <Link href="/admin/assessments?type=MONTHLY">{t('tabMonthly')}</Link>
-        </Button>
-      </section>
-    );
-  }
+  const quarterlyEnabled = await quarterlyAssessmentsEnabled(cohort.id);
+  const formType =
+    type === ReviewType.MONTHLY || !quarterlyEnabled ? ReviewType.MONTHLY : ReviewType.QUARTERLY;
+  const isMonthly = formType === ReviewType.MONTHLY;
 
   const overview = await getAssessmentOverview(cohort.id, formType);
   if (!overview) {
@@ -115,7 +104,7 @@ export default async function AdminAssessmentsPage({
 
       <nav aria-label={t('formTypeSwitcher')} className="flex flex-wrap gap-2">
         {[
-          { type: ReviewType.QUARTERLY, label: t('tabQuarterly') },
+          ...(quarterlyEnabled ? [{ type: ReviewType.QUARTERLY, label: t('tabQuarterly') }] : []),
           { type: ReviewType.MONTHLY, label: t('tabMonthly') },
         ].map((tab) => {
           const selected = tab.type === formType;
