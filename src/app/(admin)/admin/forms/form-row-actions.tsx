@@ -13,14 +13,15 @@ import { Button } from '@/components/ui/button';
 export function FormRowActions({ id, isActive }: { id: string; isActive: boolean }) {
   const t = useTranslations('forms');
   const tc = useTranslations('common');
-  const [, toggleAction, togglePending] = useActionState<FormDefinitionFormState, FormData>(
-    toggleFormDefinitionActiveForm,
-    null,
-  );
-  const [, archiveAction, archivePending] = useActionState<FormDefinitionFormState, FormData>(
-    archiveFormDefinitionForm,
-    null,
-  );
+  const [toggleState, toggleAction, togglePending] = useActionState<
+    FormDefinitionFormState,
+    FormData
+  >(toggleFormDefinitionActiveForm, null);
+  const [archiveState, archiveAction, archivePending] = useActionState<
+    FormDefinitionFormState,
+    FormData
+  >(archiveFormDefinitionForm, null);
+  const pending = togglePending || archivePending;
 
   return (
     <div className="flex flex-wrap justify-end gap-2">
@@ -33,9 +34,19 @@ export function FormRowActions({ id, isActive }: { id: string; isActive: boolean
 
       <form action={toggleAction}>
         <input type="hidden" name="id" value={id} />
-        <Button type="submit" variant="outline" size="sm" disabled={togglePending}>
-          {isActive ? t('deactivate') : t('activate')}
+        <Button type="submit" variant="outline" size="sm" disabled={pending}>
+          {togglePending ? tc('loading') : isActive ? t('deactivate') : t('activate')}
         </Button>
+        {toggleState && !toggleState.ok ? (
+          <p role="alert" className="text-small text-risk mt-2 max-w-sm">
+            {toggleState.error.message}
+          </p>
+        ) : null}
+        {toggleState?.ok ? (
+          <p role="status" className="text-small text-green-strong mt-2 max-w-sm">
+            {isActive ? t('publishedHelp') : t('unpublishedHelp')}
+          </p>
+        ) : null}
       </form>
 
       <form
@@ -45,9 +56,14 @@ export function FormRowActions({ id, isActive }: { id: string; isActive: boolean
         }}
       >
         <input type="hidden" name="id" value={id} />
-        <Button type="submit" variant="ghost" size="sm" disabled={archivePending}>
+        <Button type="submit" variant="ghost" size="sm" disabled={pending}>
           {tc('archive')}
         </Button>
+        {archiveState && !archiveState.ok ? (
+          <p role="alert" className="text-small text-risk mt-2 max-w-sm">
+            {archiveState.error.message}
+          </p>
+        ) : null}
       </form>
     </div>
   );

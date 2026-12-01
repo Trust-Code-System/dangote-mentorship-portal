@@ -24,8 +24,7 @@ export default async function FormsPage({
   const user = await requireRole(ADMIN_ROLES);
   const t = await getTranslations('forms');
 
-  // Forms are authored against the active cohort (mirrors the matching screen);
-  // the cohort switcher arrives in a later milestone.
+  // Keep publishing tied to the cohort selected in the stream switcher.
   const cohorts = await prisma.cohort.findMany({
     where: {
       id: adminCohortFilter(user).cohortId,
@@ -87,9 +86,11 @@ export default async function FormsPage({
           <p className="text-small text-ink-2">{t('subtitle', { cohort: cohort.name })}</p>
         </div>
         <Button asChild>
-          <Link href="/admin/forms/new">{t('newForm')}</Link>
+          <Link href={`/admin/forms/new?cohort=${cohort.id}`}>{t('newForm')}</Link>
         </Button>
       </div>
+
+      <p className="text-small text-ink-2 rounded-md border p-4">{t('publishingHelp')}</p>
 
       {phase2 ? (
         <div className="bg-muted space-y-2 rounded-md p-4 text-sm">
@@ -115,7 +116,7 @@ export default async function FormsPage({
           description={t('emptyHelp')}
           action={
             <Button asChild>
-              <Link href="/admin/forms/new">{t('newForm')}</Link>
+              <Link href={`/admin/forms/new?cohort=${cohort.id}`}>{t('newForm')}</Link>
             </Button>
           }
         />

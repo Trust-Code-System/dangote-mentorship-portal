@@ -5,7 +5,6 @@ import {
   GoalStatus,
   Language,
   MatchStatus,
-  MatchingStatus,
   MeetingStatus,
   TrainingStatus,
 } from '@prisma/client';
@@ -237,6 +236,8 @@ export async function getMentorDashboard(userId: string): Promise<MentorDashboar
 // ── Admin ─────────────────────────────────────────────────────────────────────
 
 export interface AdminDashboard {
+  participants: number;
+  matchRate: number;
   activePairs: number;
   unmatchedMentees: number;
   unmatchedMentors: number;
@@ -248,9 +249,22 @@ export interface AdminDashboard {
   menteesTrained: number;
 }
 
-export async function getAdminDashboard(): Promise<AdminDashboard> {
+/** All overview figures refer to the same authorised cohort as its charts. */
+export async function getAdminDashboard(cohortId: string): Promise<AdminDashboard> {
   const now = new Date();
+  const activeUser = { isActive: true, deletedAt: null };
+  // Approved workbook assignments already occupy matching slots; acceptance
+  // controls participant workflows, not whether an assigned person is unmatched.
+  const committedMatch = {
+    cohortId,
+    status: { in: [MatchStatus.ADMIN_APPROVED, MatchStatus.ACCEPTED, MatchStatus.OVERRIDDEN] },
+    deletedAt: null,
+  };
+  const mentorMatch = { ...committedMatch, mentee: activeUser };
+  const menteeMatch = { ...committedMatch, mentor: activeUser };
   const [
+    participants,
+    totalMentees,
     activePairs,
     unmatchedMentees,
     unmatchedMentors,
@@ -261,35 +275,75 @@ export async function getAdminDashboard(): Promise<AdminDashboard> {
     mentorsTrained,
     menteesTrained,
   ] = await Promise.all([
-    prisma.match.count({ where: { status: MatchStatus.ACCEPTED, deletedAt: null } }),
+    // Count people, not match slots: one mentor may have several mentees.
+    prisma.user.count({
+      where: {
+        ...activeUser,
+        OR: [
+          { mentorProfile: { cohortId, deletedAt: null } },
+          { menteeProfile: { cohortId, deletedAt: null } },
+        ],
+      },
+    }),
+    prisma.menteeProfile.count({ where: { cohortId, deletedAt: null, user: activeUser } }),
+    prisma.match.count({
+      where: { ...committedMatch, mentor: activeUser, mentee: activeUser },
+    }),
     prisma.menteeProfile.count({
-      where: { deletedAt: null, matchingStatus: MatchingStatus.UNMATCHED },
+      where: {
+        cohortId,
+        deletedAt: null,
+        user: { ...activeUser, menteeMatches: { none: menteeMatch } },
+      },
     }),
     prisma.mentorProfile.count({
-      where: { deletedAt: null, matchingStatus: MatchingStatus.UNMATCHED },
+      where: {
+        cohortId,
+        deletedAt: null,
+        user: { ...activeUser, mentorMatches: { none: mentorMatch } },
+      },
     }),
-    prisma.goal.count({ where: { deletedAt: null, status: GoalStatus.SUBMITTED } }),
+    prisma.goal.count({ where: { cohortId, deletedAt: null, status: GoalStatus.SUBMITTED } }),
     prisma.goal.count({
-      where: { deletedAt: null, status: { in: [GoalStatus.APPROVED, GoalStatus.COMPLETED] } },
+      where: {
+        cohortId,
+        deletedAt: null,
+        status: { in: [GoalStatus.APPROVED, GoalStatus.COMPLETED] },
+      },
     }),
     prisma.meeting.count({
       where: {
+        cohortId,
         deletedAt: null,
         status: MeetingStatus.SCHEDULED,
         didHappen: null,
         startsAt: { gte: now },
       },
     }),
-    prisma.supportRequest.count({ where: { deletedAt: null, status: 'OPEN' } }),
+    prisma.supportRequest.count({ where: { cohortId, deletedAt: null, status: 'OPEN' } }),
     prisma.mentorProfile.count({
-      where: { deletedAt: null, trainingStatus: TrainingStatus.COMPLETED },
+      where: {
+        cohortId,
+        deletedAt: null,
+        user: activeUser,
+        trainingStatus: TrainingStatus.COMPLETED,
+      },
     }),
     prisma.menteeProfile.count({
-      where: { deletedAt: null, trainingStatus: TrainingStatus.COMPLETED },
+      where: {
+        cohortId,
+        deletedAt: null,
+        user: activeUser,
+        trainingStatus: TrainingStatus.COMPLETED,
+      },
     }),
   ]);
 
   return {
+    participants,
+    matchRate: totalMentees
+      ? Math.round(((totalMentees - unmatchedMentees) / totalMentees) * 100)
+      : 0,
     activePairs,
     unmatchedMentees,
     unmatchedMentors,

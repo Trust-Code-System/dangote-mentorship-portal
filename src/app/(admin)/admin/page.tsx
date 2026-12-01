@@ -1,25 +1,52 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
+import { CohortStatus } from '@prisma/client';
+import { notFound } from 'next/navigation';
+import { prisma } from '@/lib/db/prisma';
+import { adminCohortFilter, requireRole } from '@/lib/auth/rbac';
+import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { ArrowRight, ArrowUpRight, Download, Users } from 'lucide-react';
 import { getAdminDashboard } from '@/features/dashboard/data';
-import { getCohortRisk, resolveActiveCohortId } from '@/features/risk/data';
+import { getCohortRisk } from '@/features/risk/data';
 import { getPairsTimeline } from '@/features/matching/timeline';
 import { RiskPanel } from '@/features/risk/risk-panel';
 import { AdminSummary } from '@/components/dashboard/admin-summary';
 import { EngagementHeatmap } from '@/components/dashboard/engagement-heatmap';
 import { NextActionButton } from '@/components/next-action-button';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 
-export default async function AdminHomePage() {
-  const [dashboard, cohortId] = await Promise.all([getAdminDashboard(), resolveActiveCohortId()]);
-  const [risk, timeline] = cohortId
-    ? await Promise.all([getCohortRisk(cohortId), getPairsTimeline(cohortId)])
-    : [null, null];
+export default async function AdminHomePage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ cohort?: string }>;
+}) {
+  const user = await requireRole(ADMIN_ROLES);
+  const cohorts = await prisma.cohort.findMany({
+    where: {
+      id: adminCohortFilter(user).cohortId,
+      status: CohortStatus.ACTIVE,
+      deletedAt: null,
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, name: true },
+  });
+  const requested = (await searchParams)?.cohort;
+  const cohort = requested ? cohorts.find((c) => c.id === requested) : cohorts[0];
+  if (requested && !cohort) notFound();
+  if (!cohort) {
+    const f = await getTranslations('forms');
+    return <EmptyState title={f('noActiveCohort')} description={f('noActiveCohortHelp')} />;
+  }
+  const [dashboard, risk, timeline] = await Promise.all([
+    getAdminDashboard(cohort.id),
+    getCohortRisk(cohort.id),
+    getPairsTimeline(cohort.id),
+  ]);
   const t = await getTranslations('admin');
   const w = await getTranslations('workspace');
-  const health = Math.round(
-    (dashboard.activePairs / Math.max(1, dashboard.activePairs + dashboard.unmatchedMentees)) * 100,
-  );
+  const f = await getTranslations('forms');
+  const health = dashboard.matchRate;
   const largest = Math.max(
     1,
     dashboard.activePairs,
@@ -33,13 +60,30 @@ export default async function AdminHomePage() {
   ];
   return (
     <div className="space-y-7">
+      <nav aria-label="Programme stream" className="flex flex-wrap gap-2">
+        {cohorts.map((c) => (
+          <Link
+            key={c.id}
+            href={`/admin?cohort=${c.id}`}
+            aria-current={c.id === cohort.id ? 'page' : undefined}
+            className={`rounded-md border px-3 py-2 text-sm ${c.id === cohort.id ? 'bg-green text-white' : 'bg-surface'}`}
+          >
+            {c.name}
+          </Link>
+        ))}
+      </nav>
       <header className="flex flex-wrap items-end justify-between gap-5">
         <div className="max-w-2xl space-y-2">
           <p className="text-ink-3 text-xs font-medium">{w('overview')}</p>
-          <h1 className="font-display text-h1 font-semibold tracking-tight text-ink">{w('adminTitle')}</h1>
+          <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">
+            {w('adminTitle')}
+          </h1>
           <p className="text-small text-ink-2 leading-relaxed">{w('adminSubtitle')}</p>
         </div>
         <div className="flex gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/admin/forms?cohort=${cohort.id}`}>{f('title')}</Link>
+          </Button>
           <Button asChild size="sm" variant="outline">
             <Link href="/admin/engagement">
               {t('viewEngagement')}

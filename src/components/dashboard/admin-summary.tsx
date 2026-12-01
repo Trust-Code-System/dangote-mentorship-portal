@@ -4,14 +4,10 @@ import { MetricBand } from './metric-band';
 
 export async function AdminSummary({ data }: { data: AdminDashboard }) {
   const t = await getTranslations('admin');
-  const participants = data.activePairs * 2 + data.unmatchedMentees + data.unmatchedMentors;
-  const matchRate = Math.round(
-    (data.activePairs / Math.max(1, data.activePairs + data.unmatchedMentees)) * 100,
-  );
   return (
     <MetricBand
       items={[
-        { href: '/admin/matching', label: t('tileParticipants'), value: participants },
+        { href: '/admin/matching', label: t('tileParticipants'), value: data.participants },
         {
           href: '/admin/mentees',
           label: t('tileUnmatched'),
@@ -21,8 +17,8 @@ export async function AdminSummary({ data }: { data: AdminDashboard }) {
         {
           href: '/admin/insights',
           label: t('tileMatchRate'),
-          value: `${matchRate}%`,
-          progress: matchRate,
+          value: `${data.matchRate}%`,
+          progress: data.matchRate,
         },
       ]}
     />
