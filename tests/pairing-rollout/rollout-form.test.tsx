@@ -49,6 +49,7 @@ const recipient = {
 };
 beforeEach(() => {
   cleanup();
+  HTMLElement.prototype.scrollIntoView = vi.fn();
   vi.clearAllMocks();
   actions.previewPairingImport.mockResolvedValue({ ok: true, data: preview });
   actions.importReviewedPairs.mockResolvedValue({
@@ -62,10 +63,13 @@ beforeEach(() => {
   });
   actions.sendPairingBatch.mockResolvedValue({ ok: true, data: { accepted: 1, failed: 0 } });
 });
+async function choose(label: string, option: string) {
+  fireEvent.keyDown(screen.getByRole('combobox', { name: label }), { key: 'ArrowDown' });
+  fireEvent.keyDown(await screen.findByRole('option', { name: option }), { key: 'Enter' });
+  await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+}
 async function upload() {
-  fireEvent.change(screen.getByLabelText('Destination cohort'), {
-    target: { value: 'cohort-one' },
-  });
+  await choose('Destination cohort', 'First cohort');
   fireEvent.change(screen.getByLabelText(/Matching workbook/), {
     target: { files: [new File(['workbook'], 'pairs.xlsx')] },
   });
@@ -78,6 +82,9 @@ describe('pairing rollout review', () => {
   it('previews without importing or sending and requires pairing review before import', async () => {
     render(<PairingRolloutForm {...props} />);
     await upload();
+    const submitted = actions.previewPairingImport.mock.calls[0]![0] as FormData;
+    expect(submitted.get('cohortId')).toBe('cohort-one');
+    expect(submitted.get('sheet')).toBe('New Pairs_MT');
     expect(actions.importReviewedPairs).not.toHaveBeenCalled();
     expect(actions.sendPairingBatch).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Import reviewed pairs' })).toBeDisabled();
@@ -96,23 +103,17 @@ describe('pairing rollout review', () => {
     await upload();
     fireEvent.click(screen.getByLabelText(/I reviewed the destination/));
     expect(screen.getByRole('button', { name: 'Import reviewed pairs' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Destination cohort'), {
-      target: { value: 'cohort-two' },
-    });
+    await choose('Destination cohort', 'Second cohort');
     expect(screen.queryByRole('region', { name: 'Workbook review' })).not.toBeInTheDocument();
   });
   it('requires a current recipient preview and explicit send selection before dispatch', async () => {
     render(<PairingRolloutForm {...props} />);
-    fireEvent.change(screen.getByLabelText('Resume a previous import'), {
-      target: { value: 'batch' },
-    });
+    await choose('Resume a previous import', 'Previous import');
     const send = await screen.findByRole('button', { name: 'Send next 1 invitation emails' });
     expect(send).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/I approve these recipient details/));
     expect(send).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Preview an invitation using current account details'), {
-      target: { value: 'person' },
-    });
+    await choose('Preview an invitation using current account details', 'Mentor (mentor)');
     await screen.findByTitle('Selected recipient email preview');
     fireEvent.click(screen.getByLabelText(/I approve these recipient details/));
     fireEvent.click(send);

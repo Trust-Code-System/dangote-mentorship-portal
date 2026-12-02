@@ -5,6 +5,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   previewPairingImport,
   previewPairingRecipient,
   importReviewedPairs,
@@ -15,7 +22,6 @@ import type { PairingRecipient } from '@/features/pairing-rollout/service';
 
 type PreviewResult = Awaited<ReturnType<typeof previewPairingImport>>;
 type Preview = Extract<PreviewResult, { ok: true }>['data'];
-const selectClass = 'h-11 w-full rounded-md border bg-background px-3 text-sm';
 const deliveryLabel = {
   pending: 'Not attempted',
   reserved: 'Reserved — verify outcome',
@@ -33,6 +39,9 @@ export function PairingRolloutForm({
   const form = useRef<HTMLFormElement>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [batchId, setBatchId] = useState('');
+  const [cohortId, setCohortId] = useState('');
+  const [sheet, setSheet] = useState('New Pairs_MT');
+  const [recipientId, setRecipientId] = useState('');
   const [recipients, setRecipients] = useState<PairingRecipient[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -42,6 +51,15 @@ export function PairingRolloutForm({
   const [recipientSample, setRecipientSample] = useState<{ subject: string; html: string } | null>(
     null,
   );
+
+  function invalidatePreview() {
+    setPreview(null);
+    setApproved(false);
+    setRecipients(null);
+    setConfirmed(false);
+    setRecipientSample(null);
+    setRecipientId('');
+  }
 
   async function work(action: () => Promise<void>) {
     setBusy(true);
@@ -116,43 +134,54 @@ export function PairingRolloutForm({
       <form
         ref={form}
         onSubmit={(e) => void previewFile(e)}
-        onChange={() => {
-          setPreview(null);
-          setApproved(false);
-          setRecipients(null);
-          setConfirmed(false);
-          setRecipientSample(null);
-        }}
+        onChange={invalidatePreview}
         className="space-y-4 rounded-lg border p-5"
       >
         <h2 className="text-lg font-semibold">1. Preview the workbook</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="pairing-cohort">Destination cohort</Label>
-            <select
+            <Select
               disabled={busy}
               required
               name="cohortId"
-              id="pairing-cohort"
-              className={selectClass}
-              defaultValue=""
+              value={cohortId}
+              onValueChange={(value) => {
+                setCohortId(value);
+                invalidatePreview();
+              }}
             >
-              <option value="" disabled>
-                Choose a cohort
-              </option>
-              {cohorts.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="pairing-cohort">
+                <SelectValue placeholder="Choose a cohort" />
+              </SelectTrigger>
+              <SelectContent>
+                {cohorts.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label htmlFor="pairing-sheet">Paired worksheet</Label>
-            <select disabled={busy} name="sheet" id="pairing-sheet" className={selectClass}>
-              <option value="New Pairs_MT">New Pairs_MT</option>
-              <option value="New Pairs_GT">New Pairs_GT</option>
-            </select>
+            <Select
+              disabled={busy}
+              name="sheet"
+              value={sheet}
+              onValueChange={(value) => {
+                setSheet(value);
+                invalidatePreview();
+              }}
+            >
+              <SelectTrigger id="pairing-sheet">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="New Pairs_MT">New Pairs_MT</SelectItem>
+                <SelectItem value="New Pairs_GT">New Pairs_GT</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <div className="space-y-2">
@@ -323,27 +352,29 @@ export function PairingRolloutForm({
         {batches.length > 0 && (
           <div className="space-y-2">
             <Label htmlFor="pairing-batch">Resume a previous import</Label>
-            <select
-              id="pairing-batch"
-              className={selectClass}
+            <Select
               disabled={busy}
               value={batches.some((b) => b.id === batchId) ? batchId : ''}
-              onChange={(e) => {
-                const id = e.target.value;
+              onValueChange={(id) => {
                 setConfirmed(false);
                 setRecipientSample(null);
+                setRecipientId('');
                 setRecipients(null);
                 setBatchId(id);
                 if (id) void work(() => refreshBatch(id));
               }}
             >
-              <option value="">Choose an import</option>
-              {batches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="pairing-batch">
+                <SelectValue placeholder="Choose an import" />
+              </SelectTrigger>
+              <SelectContent>
+                {batches.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>
+                    {b.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         )}
         {!recipients ? (
@@ -363,13 +394,11 @@ export function PairingRolloutForm({
               <Label htmlFor="pairing-email-recipient">
                 Preview an invitation using current account details
               </Label>
-              <select
-                id="pairing-email-recipient"
-                className={selectClass}
+              <Select
                 disabled={busy}
-                defaultValue=""
-                onChange={(e) => {
-                  const userId = e.target.value;
+                value={recipientId}
+                onValueChange={(userId) => {
+                  setRecipientId(userId);
                   setRecipientSample(null);
                   setConfirmed(false);
                   if (userId)
@@ -380,13 +409,17 @@ export function PairingRolloutForm({
                     });
                 }}
               >
-                <option value="">Choose a recipient to preview</option>
-                {recipients.map((r) => (
-                  <option key={r.userId} value={r.userId}>
-                    {r.name} ({r.role.toLowerCase()})
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="pairing-email-recipient">
+                  <SelectValue placeholder="Choose a recipient to preview" />
+                </SelectTrigger>
+                <SelectContent>
+                  {recipients.map((r) => (
+                    <SelectItem key={r.userId} value={r.userId}>
+                      {r.name} ({r.role.toLowerCase()})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             {recipientSample && (
               <details open className="rounded-md border p-3">
