@@ -22,6 +22,18 @@ import { requiresFrench } from '@/features/cohorts/languages';
 import { formSchemaShape } from './schema';
 import { protectPrivateFields } from './metadata';
 
+function revalidateFormConsumers() {
+  for (const path of [
+    '/admin/forms',
+    '/mid-term-review',
+    '/final-review',
+    '/monthly-form',
+    '/assessment',
+  ]) {
+    revalidatePath(path);
+  }
+}
+
 // Forms Builder mutations (CLAUDE.md §5 Reviews, §13). Admins author the
 // mid/end review question sets here; the reviews fill flow (later M3 item)
 // reads the active definitions. Every mutation: authn → authz → Zod → write →
@@ -71,7 +83,7 @@ export async function createFormDefinition(
       roleName: formData.get('roleName') ?? '',
       title: formData.get('title'),
       schema: formData.get('schema'),
-      isActive: formData.get('isActive') ?? 'true',
+      isActive: formData.get('isActive') ?? 'false',
     });
 
     const cohortError = await assertCohort(actor, data.cohortId);
@@ -99,7 +111,7 @@ export async function createFormDefinition(
       metadata: { type: data.type, roleName: data.roleName, fieldCount: data.schema.fields.length },
     });
 
-    revalidatePath('/admin/forms');
+    revalidateFormConsumers();
     return ok({ id: definition.id });
   } catch (error) {
     return mapActionError(error);
@@ -118,7 +130,7 @@ export async function updateFormDefinition(
       roleName: formData.get('roleName') ?? '',
       title: formData.get('title'),
       schema: formData.get('schema'),
-      isActive: formData.get('isActive') ?? 'true',
+      isActive: formData.get('isActive') ?? 'false',
     });
 
     const existing = await prisma.formDefinition.findFirst({
@@ -154,14 +166,14 @@ export async function updateFormDefinition(
     });
     await writeAuditLog({
       actorId: actor.id,
-      cohortId: data.cohortId,
+      cohortId: existing.cohortId,
       action: 'form_definition.updated',
       entityType: 'FormDefinition',
       entityId: data.id,
       metadata: { type: data.type, fieldCount: data.schema.fields.length },
     });
 
-    revalidatePath('/admin/forms');
+    revalidateFormConsumers();
     revalidatePath(`/admin/forms/${data.id}/edit`);
     return ok({ id: data.id });
   } catch (error) {
@@ -178,12 +190,23 @@ export async function toggleFormDefinitionActive(
 
     const existing = await prisma.formDefinition.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, isActive: true, cohortId: true },
+      select: { id: true, isActive: true, cohortId: true, schema: true },
     });
     if (!existing) return fail({ code: 'NOT_FOUND', message: 'Form not found.' });
     assertCohortAccess(actor, existing.cohortId);
 
     const next = !existing.isActive;
+    if (next) {
+      const parsed = formSchemaShape.safeParse(existing.schema);
+      if (!parsed.success) {
+        return fail({
+          code: 'VALIDATION',
+          message: 'Edit this form and fix its questions before publishing it.',
+        });
+      }
+      const frenchError = await assertFrenchLabels(existing.cohortId, parsed.data);
+      if (frenchError) return frenchError;
+    }
     await prisma.formDefinition.update({ where: { id }, data: { isActive: next } });
     await writeAuditLog({
       actorId: actor.id,
@@ -193,7 +216,7 @@ export async function toggleFormDefinitionActive(
       entityId: id,
     });
 
-    revalidatePath('/admin/forms');
+    revalidateFormConsumers();
     return ok({ id, isActive: next });
   } catch (error) {
     return mapActionError(error);
@@ -228,7 +251,7 @@ export async function archiveFormDefinition(
       entityId: id,
     });
 
-    revalidatePath('/admin/forms');
+    revalidateFormConsumers();
     return ok({ id });
   } catch (error) {
     return mapActionError(error);
@@ -306,7 +329,7 @@ export async function installStandardForms(
       metadata: { created, skipped, available: STANDARD_FORMS.length },
     });
 
-    revalidatePath('/admin/forms');
+    revalidateFormConsumers();
     return ok({ created, skipped });
   } catch (error) {
     return mapActionError(error);

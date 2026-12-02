@@ -124,9 +124,11 @@ function serialize(fields: EditableField[]): string {
 export function FormDefinitionEditor({
   cohorts,
   initial,
+  defaultCohortId,
 }: {
   cohorts: CohortOption[];
   initial?: FormDefinitionInitial;
+  defaultCohortId?: string;
 }) {
   const t = useTranslations('forms');
   const tc = useTranslations('common');
@@ -137,7 +139,9 @@ export function FormDefinitionEditor({
     initial && initial.fields.length > 0 ? initial.fields.map(toEditable) : [blankField()],
   );
   const [roleName, setRoleName] = useState<string>(initial?.roleName ?? '');
-  const [cohortId, setCohortId] = useState<string>(initial?.cohortId ?? cohorts[0]?.id ?? '');
+  const [cohortId, setCohortId] = useState<string>(
+    initial?.cohortId ?? defaultCohortId ?? cohorts[0]?.id ?? '',
+  );
 
   // Whether this form needs French text follows the cohort it belongs to, not a
   // blanket rule: an English-only cohort would otherwise force the admin to
@@ -154,8 +158,8 @@ export function FormDefinitionEditor({
   );
 
   useEffect(() => {
-    if (state?.ok) router.push('/admin/forms');
-  }, [state, router]);
+    if (state?.ok) router.push(`/admin/forms?cohort=${cohortId}`);
+  }, [state, router, cohortId]);
 
   const fieldTypeLabels = useMemo<Record<FormFieldType, string>>(
     () => ({

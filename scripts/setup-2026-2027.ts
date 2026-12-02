@@ -57,6 +57,7 @@ async function main() {
     startDate: '2026-11-16',
     endDate: null,
     languages: ['EN'],
+    quarterlyAssessmentsDisabled: true,
     existing: existing?.id ?? null,
     forms: [...PHASE2_FORMS, phase2MonthlyForm()].map((f) => ({
       type: f.type,
@@ -132,14 +133,27 @@ async function main() {
       }
       const flags = [
         'phase2_goal_setting',
+        'quarterly_assessments_disabled',
         ...readers.map((r) => `review_concerns_reader:${r.id}`),
       ];
+      const previousPolicy = await tx.featureFlag.findUnique({
+        where: { key_cohortId: { key: 'quarterly_assessments_disabled', cohortId: cohort.id } },
+      });
       for (const key of flags)
         await tx.featureFlag.upsert({
           where: { key_cohortId: { key, cohortId: cohort.id } },
           create: { key, cohortId: cohort.id, enabled: true },
           update: { enabled: true, deletedAt: null },
         });
+      const quarterly = await tx.assessmentWindow.updateMany({
+        where: {
+          cohortId: cohort.id,
+          formType: ReviewType.QUARTERLY,
+          deletedAt: null,
+          OR: [{ isActive: true }, { gatesAccess: true }],
+        },
+        data: { isActive: false, gatesAccess: false },
+      });
       const monthly = await tx.assessmentWindow.findFirst({
         where: { cohortId: cohort.id, formType: ReviewType.MONTHLY, sequence: 1, deletedAt: null },
       });
@@ -169,7 +183,14 @@ async function main() {
           data: { isActive: true },
         });
       }
-      if (!current || created.length || activated)
+      if (
+        !current ||
+        created.length ||
+        activated ||
+        !previousPolicy?.enabled ||
+        previousPolicy.deletedAt ||
+        quarterly.count
+      )
         await tx.auditLog.create({
           data: {
             actorId: actor.id,
@@ -182,6 +203,8 @@ async function main() {
               endDate: null,
               languages: ['EN'],
               formIds: created,
+              quarterlyAssessmentsDisabled: true,
+              disabledQuarterlyWindows: quarterly.count,
               coordinatorUserIds: readers.map((r) => r.id),
               source: 'user-approved 2026/2027 setup',
             },

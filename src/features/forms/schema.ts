@@ -199,7 +199,11 @@ export const createFormDefinitionSchema = z.object({
   roleName: optionalRole,
   title: z.string().trim().min(2, 'Title is too short').max(200),
   schema: schemaJson,
-  isActive: z.coerce.boolean().default(true),
+  // FormData strings need explicit parsing: Boolean('false') is true.
+  isActive: z
+    .union([z.boolean(), z.enum(['true', 'false', 'on'])])
+    .transform((value) => value === true || value === 'true' || value === 'on')
+    .default(true),
 });
 
 export const updateFormDefinitionSchema = createFormDefinitionSchema.extend({
