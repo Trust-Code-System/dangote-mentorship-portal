@@ -1,22 +1,38 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/db/prisma';
+import { adminCohortFilter, requireRole } from '@/lib/auth/rbac';
+import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/ui/status-badge';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 export default async function MentorsPage() {
+  const actor = await requireRole(ADMIN_ROLES);
   const t = await getTranslations('people');
 
   const mentors = await prisma.mentorProfile.findMany({
-    where: { deletedAt: null },
+    where: {
+      deletedAt: null,
+      ...adminCohortFilter(actor),
+      user: { isActive: true, deletedAt: null },
+    },
     orderBy: { fullName: 'asc' },
     include: { cohort: { select: { name: true } } },
   });
 
   return (
     <section className="space-y-6">
-      <h1 className="font-display text-h1 font-semibold tracking-tight text-ink">{t('mentorsTitle')}</h1>
+      <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">
+        {t('mentorsTitle')}
+      </h1>
       {mentors.length === 0 ? (
         <p className="text-muted-foreground">{t('none')}</p>
       ) : (
@@ -37,7 +53,10 @@ export default async function MentorsPage() {
             {mentors.map((m) => (
               <TableRow key={m.id}>
                 <TableCell className="font-medium">
-                  <Link href={`/admin/mentors/${m.id}`} className="text-green hover:text-green-strong hover:underline">
+                  <Link
+                    href={`/admin/mentors/${m.id}`}
+                    className="text-green hover:text-green-strong hover:underline"
+                  >
                     {m.fullName}
                   </Link>
                 </TableCell>

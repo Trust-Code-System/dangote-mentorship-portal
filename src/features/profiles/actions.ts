@@ -19,7 +19,7 @@ import { mapActionError, ok, fail, type ActionResult } from '@/lib/actions/resul
 export type ProfileActionState = ActionResult<{ id: string }> | null;
 
 // Own-profile editing only: identity comes from the session, never the form.
-// Admin-side profile management stays in the import/commit pipeline for M1.
+// Admin-side participant editing uses the separately authorized admin-actions module.
 
 const sharedFields = {
   phone: z.string().trim().max(40).optional().or(z.literal('')),

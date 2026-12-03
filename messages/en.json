@@ -609,6 +609,26 @@
     "mentorRole": "Mentor",
     "menteeRole": "Mentee"
   },
+  "adminManagement": {
+    "actions": "Actions",
+    "editProfile": "Edit profile",
+    "editTitle": "Edit {name}",
+    "editHint": "Update this participant’s contact and mentorship details. Changes are recorded in the programme audit log.",
+    "emailHint": "Changing this address updates their sign-in email. Their password stays the same; unused invitations and reset links for the old address are revoked.",
+    "saving": "Saving…",
+    "rematch": "Rematch",
+    "rematchTitle": "Rematch {name}",
+    "currentMentor": "Current mentor",
+    "unassigned": "Not assigned",
+    "newMentor": "New mentor",
+    "chooseMentor": "Choose a replacement mentor",
+    "rematchHint": "The current pairing will be retired and the new pairing will await participant acceptance. Existing programme records are preserved.",
+    "reason": "Reason for rematching",
+    "reasonHint": "Use a brief operational reason. Do not include confidential messages or personal notes.",
+    "confirmRematch": "I reviewed the new mentor and approve replacing this mentee’s current pairing.",
+    "noMentors": "No other active mentor has capacity and uses this mentee’s programme language.",
+    "conflictingPairs": "This mentee has multiple current pairings. Resolve the conflicting assignments before rematching."
+  },
   "profileDetail": {
     "backToMentors": "Back to mentors",
     "backToMentees": "Back to mentees",
