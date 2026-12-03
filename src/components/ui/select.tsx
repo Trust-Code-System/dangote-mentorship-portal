@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 // Select (§19 §4) — themed Radix select: 8px radius, green focus ring, surface
@@ -18,7 +18,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'border-input bg-surface text-body text-ink data-[placeholder]:text-ink-3 flex h-11 w-full items-center justify-between gap-2 rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1 [&[data-state=open]>svg]:rotate-180',
+      'border-input bg-surface text-body text-ink data-[placeholder]:text-ink-3 focus-visible:outline-green flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-md border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:truncate [&>svg]:shrink-0 [&[data-state=open]>svg]:rotate-180',
       className,
     )}
     {...props}
@@ -39,21 +39,29 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        'soft-popover border-border bg-surface text-ink shadow-elevation-lg relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-lg border',
-        position === 'popper' && 'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
+        'soft-popover border-border bg-surface text-ink shadow-elevation-lg relative z-50 max-h-96 max-w-[calc(100vw-2rem)] min-w-[8rem] overflow-hidden rounded-lg border',
+        position === 'popper' &&
+          'max-h-[min(24rem,var(--radix-select-content-available-height))] w-[var(--radix-select-trigger-width)] data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
         className,
       )}
       position={position}
       {...props}
     >
-      <SelectPrimitive.Viewport
-        className={cn(
-          'p-1',
-          position === 'popper' && 'w-full min-w-[var(--radix-select-trigger-width)]',
-        )}
+      <SelectPrimitive.ScrollUpButton
+        className="bg-surface text-green-strong flex h-7 items-center justify-center"
+        aria-hidden
       >
+        <ChevronUp className="size-4" />
+      </SelectPrimitive.ScrollUpButton>
+      <SelectPrimitive.Viewport className={cn('p-1', position === 'popper' && 'w-full')}>
         {children}
       </SelectPrimitive.Viewport>
+      <SelectPrimitive.ScrollDownButton
+        className="bg-surface text-green-strong flex h-7 items-center justify-center"
+        aria-hidden
+      >
+        <ChevronDown className="size-4" />
+      </SelectPrimitive.ScrollDownButton>
     </SelectPrimitive.Content>
   </SelectPrimitive.Portal>
 ));
@@ -66,7 +74,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      'text-body focus:bg-green-soft focus:text-green-strong relative flex w-full cursor-default items-center rounded-sm py-2 pr-2 pl-8 outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+      'text-body data-[highlighted]:bg-green-soft data-[highlighted]:text-green-strong data-[state=checked]:text-green-strong relative flex min-h-11 w-full cursor-default items-center rounded-sm py-2 pr-2 pl-8 break-words outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
       className,
     )}
     {...props}

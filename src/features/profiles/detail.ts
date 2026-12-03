@@ -5,10 +5,12 @@ import {
   type GoalStage,
   type Language,
   type MatchingStatus,
-  MatchStatus,
   type TrainingStatus,
 } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
+import { adminCohortFilter, requireRole } from '@/lib/auth/rbac';
+import { ADMIN_ROLES } from '@/lib/auth/roles';
+import { COMMITTED_STATUSES } from '@/features/matching/data';
 
 // Read models for the admin mentor/mentee DETAIL pages (clickable names → full
 // profile + progress). Programme-wide, read-only, admin-gated by the area
@@ -24,7 +26,7 @@ export interface CompetencyRow {
   isToStrengthen: boolean;
 }
 
-// A paired person on the other side of an accepted match, with the link target
+// A paired person on the other side of a committed match, with the link target
 // to their own detail page (null when they have no profile row).
 export interface PairedPerson {
   profileId: string | null;
@@ -107,8 +109,14 @@ function mapCompetencies(
 }
 
 export async function getMentorDetail(profileId: string): Promise<MentorDetail | null> {
+  const actor = await requireRole(ADMIN_ROLES);
   const p = await prisma.mentorProfile.findFirst({
-    where: { id: profileId, deletedAt: null },
+    where: {
+      id: profileId,
+      deletedAt: null,
+      ...adminCohortFilter(actor),
+      user: { isActive: true, deletedAt: null },
+    },
     include: {
       cohort: { select: { name: true } },
       competencies: { include: { competency: { select: { name: true, type: true } } } },
@@ -118,7 +126,12 @@ export async function getMentorDetail(profileId: string): Promise<MentorDetail |
 
   const [matches, meetingCount, sessionCount] = await Promise.all([
     prisma.match.findMany({
-      where: { mentorId: p.userId, status: MatchStatus.ACCEPTED, deletedAt: null },
+      where: {
+        cohortId: p.cohortId,
+        mentorId: p.userId,
+        status: { in: COMMITTED_STATUSES },
+        deletedAt: null,
+      },
       orderBy: { acceptedAt: 'desc' },
       include: {
         mentee: { select: { name: true, menteeProfile: { select: { id: true } } } },
@@ -147,7 +160,7 @@ export async function getMentorDetail(profileId: string): Promise<MentorDetail |
     availability: p.availability,
     maxMentees: p.maxMentees,
     trainingStatus: p.trainingStatus,
-    matchingStatus: p.matchingStatus,
+    matchingStatus: matches.length ? 'MATCHED' : p.matchingStatus,
     cohortName: p.cohort.name,
     competencies: mapCompetencies(p.competencies),
     mentees: matches.map((m) => ({
@@ -160,8 +173,14 @@ export async function getMentorDetail(profileId: string): Promise<MentorDetail |
 }
 
 export async function getMenteeDetail(profileId: string): Promise<MenteeDetail | null> {
+  const actor = await requireRole(ADMIN_ROLES);
   const p = await prisma.menteeProfile.findFirst({
-    where: { id: profileId, deletedAt: null },
+    where: {
+      id: profileId,
+      deletedAt: null,
+      ...adminCohortFilter(actor),
+      user: { isActive: true, deletedAt: null },
+    },
     include: {
       cohort: { select: { name: true } },
       competencies: { include: { competency: { select: { name: true, type: true } } } },
@@ -171,7 +190,12 @@ export async function getMenteeDetail(profileId: string): Promise<MenteeDetail |
 
   const [match, goals, meetingCount, sessionCount] = await Promise.all([
     prisma.match.findFirst({
-      where: { menteeId: p.userId, status: MatchStatus.ACCEPTED, deletedAt: null },
+      where: {
+        cohortId: p.cohortId,
+        menteeId: p.userId,
+        status: { in: COMMITTED_STATUSES },
+        deletedAt: null,
+      },
       orderBy: { acceptedAt: 'desc' },
       include: {
         mentor: { select: { name: true, mentorProfile: { select: { id: true } } } },
@@ -202,7 +226,7 @@ export async function getMenteeDetail(profileId: string): Promise<MenteeDetail |
     personality: p.personality,
     interests: p.interests,
     trainingStatus: p.trainingStatus,
-    matchingStatus: p.matchingStatus,
+    matchingStatus: match ? 'MATCHED' : p.matchingStatus,
     cohortName: p.cohort.name,
     competencies: mapCompetencies(p.competencies),
     mentor: match

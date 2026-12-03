@@ -609,6 +609,26 @@
     "mentorRole": "Mentor",
     "menteeRole": "Mentoré"
   },
+  "adminManagement": {
+    "actions": "Actions",
+    "editProfile": "Modifier le profil",
+    "editTitle": "Modifier {name}",
+    "editHint": "Mettez à jour les coordonnées et le profil de mentorat de ce participant. Les modifications sont consignées dans le journal d’audit du programme.",
+    "emailHint": "Cette modification met à jour son adresse de connexion. Son mot de passe reste identique ; les invitations et liens de réinitialisation inutilisés de l’ancienne adresse sont révoqués.",
+    "saving": "Enregistrement…",
+    "rematch": "Réaffecter",
+    "rematchTitle": "Réaffecter {name}",
+    "currentMentor": "Mentor actuel",
+    "unassigned": "Non affecté",
+    "newMentor": "Nouveau mentor",
+    "chooseMentor": "Choisir un mentor de remplacement",
+    "rematchHint": "Le jumelage actuel sera archivé et le nouveau attendra l’acceptation des participants. Les données existantes du programme sont conservées.",
+    "reason": "Motif de la réaffectation",
+    "reasonHint": "Indiquez brièvement la raison opérationnelle, sans messages confidentiels ni notes personnelles.",
+    "confirmRematch": "J’ai vérifié le nouveau mentor et j’approuve le remplacement du jumelage actuel de ce mentoré.",
+    "noMentors": "Aucun autre mentor actif n’a de place disponible dans la langue du programme de ce mentoré.",
+    "conflictingPairs": "Ce mentoré a plusieurs jumelages en cours. Résolvez ces affectations avant de le réaffecter."
+  },
   "profileDetail": {
     "backToMentors": "Retour aux mentors",
     "backToMentees": "Retour aux mentorés",

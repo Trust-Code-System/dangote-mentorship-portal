@@ -3,9 +3,17 @@ import { getTranslations } from 'next-intl/server';
 import { CompetencyType } from '@prisma/client';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/ui/status-badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StatTile } from '@/components/ui/stat-tile';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import type { CompetencyRow, MentorDetail, MenteeDetail, PairedPerson } from './detail';
 
 // Presentational detail views for a mentor / mentee (full profile + progress).
@@ -27,8 +35,8 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
     // min-w-0 lets the cell shrink in its grid track; break-words wraps long
     // unbroken values (e.g. an email) instead of spilling into the next column.
     <div className="min-w-0 space-y-0.5">
-      <dt className="text-micro uppercase text-ink-3">{label}</dt>
-      <dd className="whitespace-pre-line break-words text-body text-ink">{empty ? '—' : value}</dd>
+      <dt className="text-micro text-ink-3 uppercase">{label}</dt>
+      <dd className="text-body text-ink break-words whitespace-pre-line">{empty ? '—' : value}</dd>
     </div>
   );
 }
@@ -99,12 +107,12 @@ function ProfileHeader({
 }) {
   return (
     <div className="flex items-center gap-4">
-      <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-green-soft text-h2 font-semibold text-green-strong">
+      <div className="bg-green-soft text-h2 text-green-strong flex size-14 shrink-0 items-center justify-center rounded-full font-semibold">
         {initials(name)}
       </div>
       <div className="space-y-1">
         <div className="flex items-center gap-2">
-          <h1 className="font-display text-h1 font-semibold tracking-tight text-ink">{name}</h1>
+          <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">{name}</h1>
           <Badge variant="default">{roleLabel}</Badge>
         </div>
         <p className="text-body text-ink-2">
@@ -116,21 +124,42 @@ function ProfileHeader({
 }
 
 export async function MentorDetailView({ mentor }: { mentor: MentorDetail }) {
-  const [t, p] = await Promise.all([
-    getTranslations('profileDetail'),
-    getTranslations('people'),
-  ]);
-  const subtitle = [mentor.jobTitle, mentor.department].filter(Boolean).join(' · ') || p('mentorRole');
+  const a = await getTranslations('adminManagement');
+  const [t, p] = await Promise.all([getTranslations('profileDetail'), getTranslations('people')]);
+  const subtitle =
+    [mentor.jobTitle, mentor.department].filter(Boolean).join(' · ') || p('mentorRole');
 
   return (
     <section className="space-y-6">
       <BackLink href="/admin/mentors" label={t('backToMentors')} />
-      <ProfileHeader name={mentor.fullName} roleLabel={p('mentorRole')} subtitle={subtitle} cohortName={mentor.cohortName} />
+      <ProfileHeader
+        name={mentor.fullName}
+        roleLabel={p('mentorRole')}
+        subtitle={subtitle}
+        cohortName={mentor.cohortName}
+      />
+      <Button asChild variant="outline">
+        <Link href={`/admin/mentors/${mentor.id}/edit`}>{a('editProfile')}</Link>
+      </Button>
 
       <div className="workspace-section stat-band overflow-hidden">
-        <StatTile label={p('training')} value={mentor.trainingStatus} valueClassName="text-h1" tone={mentor.trainingStatus === 'COMPLETED' ? 'ok' : 'default'} />
-        <StatTile label={p('matchingCol')} value={mentor.matchingStatus} valueClassName="text-h1" tone={mentor.matchingStatus === 'MATCHED' ? 'ok' : 'default'} />
-        <StatTile label={t('mentees')} value={`${mentor.mentees.length} / ${mentor.maxMentees}`} tone="ok" />
+        <StatTile
+          label={p('training')}
+          value={mentor.trainingStatus}
+          valueClassName="text-h1"
+          tone={mentor.trainingStatus === 'COMPLETED' ? 'ok' : 'default'}
+        />
+        <StatTile
+          label={p('matchingCol')}
+          value={mentor.matchingStatus}
+          valueClassName="text-h1"
+          tone={mentor.matchingStatus === 'MATCHED' ? 'ok' : 'default'}
+        />
+        <StatTile
+          label={t('mentees')}
+          value={`${mentor.mentees.length} / ${mentor.maxMentees}`}
+          tone="ok"
+        />
         <StatTile label={t('sessionsLogged')} value={mentor.sessionCount} tone="default" />
       </div>
 
@@ -146,7 +175,12 @@ export async function MentorDetailView({ mentor }: { mentor: MentorDetail }) {
               <Field label={t('location')} value={mentor.location} />
               <Field label={p('languageCol')} value={mentor.preferredLanguage} />
               <Field label={t('currentRole')} value={mentor.currentRole} />
-              <Field label={p('experience')} value={mentor.yearsExperience != null ? `${mentor.yearsExperience} ${t('years')}` : null} />
+              <Field
+                label={p('experience')}
+                value={
+                  mentor.yearsExperience != null ? `${mentor.yearsExperience} ${t('years')}` : null
+                }
+              />
               <Field label={t('previousRoles')} value={mentor.previousRoles} />
               <Field label={t('availability')} value={mentor.availability} />
             </dl>
@@ -199,11 +233,17 @@ export async function MentorDetailView({ mentor }: { mentor: MentorDetail }) {
 
 // Helper to map paired people to mentee detail hrefs.
 function mentee_link(people: PairedPerson[]) {
-  return people.map((m) => ({ name: m.name, href: m.profileId ? `/admin/mentees/${m.profileId}` : null }));
+  return people.map((m) => ({
+    name: m.name,
+    href: m.profileId ? `/admin/mentees/${m.profileId}` : null,
+  }));
 }
 function mentor_link(person: PairedPerson | null) {
   if (!person) return null;
-  return { name: person.name, href: person.profileId ? `/admin/mentors/${person.profileId}` : null };
+  return {
+    name: person.name,
+    href: person.profileId ? `/admin/mentors/${person.profileId}` : null,
+  };
 }
 
 function PairedList({
@@ -219,7 +259,10 @@ function PairedList({
       {people.map((m, i) => (
         <li key={`${m.name}-${i}`}>
           {m.href ? (
-            <Link href={m.href} className="text-body text-green hover:text-green-strong hover:underline">
+            <Link
+              href={m.href}
+              className="text-body text-green hover:text-green-strong hover:underline"
+            >
               {m.name ?? '—'}
             </Link>
           ) : (
@@ -232,23 +275,49 @@ function PairedList({
 }
 
 export async function MenteeDetailView({ mentee }: { mentee: MenteeDetail }) {
-  const [t, p] = await Promise.all([
-    getTranslations('profileDetail'),
-    getTranslations('people'),
-  ]);
-  const subtitle = [mentee.jobTitle, mentee.department].filter(Boolean).join(' · ') || p('menteeRole');
+  const a = await getTranslations('adminManagement');
+  const [t, p] = await Promise.all([getTranslations('profileDetail'), getTranslations('people')]);
+  const subtitle =
+    [mentee.jobTitle, mentee.department].filter(Boolean).join(' · ') || p('menteeRole');
   const mentorLink = mentor_link(mentee.mentor);
   const approvedGoals = mentee.goals.filter((g) => g.status === 'APPROVED').length;
 
   return (
     <section className="space-y-6">
       <BackLink href="/admin/mentees" label={t('backToMentees')} />
-      <ProfileHeader name={mentee.fullName} roleLabel={p('menteeRole')} subtitle={subtitle} cohortName={mentee.cohortName} />
+      <div className="flex flex-wrap gap-3">
+        <Button asChild variant="outline">
+          <Link href={`/admin/mentees/${mentee.id}/edit`}>{a('editProfile')}</Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link href={`/admin/mentees/${mentee.id}/rematch`}>{a('rematch')}</Link>
+        </Button>
+      </div>
+      <ProfileHeader
+        name={mentee.fullName}
+        roleLabel={p('menteeRole')}
+        subtitle={subtitle}
+        cohortName={mentee.cohortName}
+      />
 
       <div className="workspace-section stat-band overflow-hidden">
-        <StatTile label={p('training')} value={mentee.trainingStatus} valueClassName="text-h1" tone={mentee.trainingStatus === 'COMPLETED' ? 'ok' : 'default'} />
-        <StatTile label={p('matchingCol')} value={mentee.matchingStatus} valueClassName="text-h1" tone={mentee.matchingStatus === 'MATCHED' ? 'ok' : 'default'} />
-        <StatTile label={t('goalsApproved')} value={`${approvedGoals} / ${mentee.goals.length}`} tone="ok" />
+        <StatTile
+          label={p('training')}
+          value={mentee.trainingStatus}
+          valueClassName="text-h1"
+          tone={mentee.trainingStatus === 'COMPLETED' ? 'ok' : 'default'}
+        />
+        <StatTile
+          label={p('matchingCol')}
+          value={mentee.matchingStatus}
+          valueClassName="text-h1"
+          tone={mentee.matchingStatus === 'MATCHED' ? 'ok' : 'default'}
+        />
+        <StatTile
+          label={t('goalsApproved')}
+          value={`${approvedGoals} / ${mentee.goals.length}`}
+          tone="ok"
+        />
         <StatTile label={t('sessionsLogged')} value={mentee.sessionCount} tone="default" />
       </div>
 
