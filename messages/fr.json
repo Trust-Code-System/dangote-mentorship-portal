@@ -814,6 +814,9 @@
     "sign": "Signer l’accord",
     "signing": "Signature…",
     "typedNameLabel": "Saisissez votre nom complet pour signer",
+    "registeredNameHint": "Signez avec votre nom complet enregistré : {name}.",
+    "missingNameHint": "Ajoutez votre nom complet à votre profil avant de signer.",
+    "updateProfile": "Mettre à jour mon profil",
     "signedConfirmation": "Signé — merci.",
     "conflict": "Vous avez déjà signé cet accord.",
     "forbidden": "Vous devez avoir un jumelage actif avant de pouvoir signer."
@@ -1483,7 +1486,17 @@
     "prefsSaved": "Préférences enregistrées.",
     "digest": {
       "subject": "Votre résumé de mentorat ({count})",
-      "intro": "Voici ce qui s'est passé dans votre programme — {count} mise(s) à jour :"
+      "intro": "{count, plural, one {Vous avez # nouvelle mise à jour dans votre programme.} other {Vous avez # nouvelles mises à jour dans votre programme.}}",
+      "heading": "Votre résumé de mentorat",
+      "programme": "Programme de mentorat Dangote",
+      "viewUpdate": "Voir la mise à jour",
+      "reviewRequests": "Consulter les demandes d’aide",
+      "openPortal": "Ouvrir les notifications",
+      "preferences": "Gérer les préférences e-mail",
+      "footer": "Vous recevez ce résumé car les notifications par e-mail sont activées pour votre compte de mentorat.",
+      "supportRequests": "{count, plural, one {# nouvelle demande d’aide} other {# nouvelles demandes d’aide}}",
+      "supportSummary": "Consultez chaque demande dans la file d’assistance. Les détails privés sont accessibles uniquement sur le portail.",
+      "updateCount": "{count, plural, one {# mise à jour} other {# mises à jour}}"
     },
     "types": {
       "profile_incomplete": {

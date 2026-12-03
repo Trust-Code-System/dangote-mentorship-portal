@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { SupportRequestReason, SupportRequestStatus } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
-import { requireUser, hasAnyRole } from '@/lib/auth/rbac';
+import { requireUser, hasAnyRole, assertCohortAccess } from '@/lib/auth/rbac';
 import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { writeAuditLog } from '@/lib/audit/audit';
 import { notify, notifyMany } from '@/lib/notifications/notify';
@@ -92,7 +92,10 @@ export async function respondToSupportRequest(
   try {
     const user = await requireUser();
     if (!hasAnyRole(user, ADMIN_ROLES)) {
-      return fail({ code: 'FORBIDDEN', message: 'Only the programme team can handle support requests.' });
+      return fail({
+        code: 'FORBIDDEN',
+        message: 'Only the programme team can handle support requests.',
+      });
     }
     const data = respondSchema.parse({
       requestId: formData.get('requestId'),
@@ -104,13 +107,20 @@ export async function respondToSupportRequest(
     if (!request || request.deletedAt) {
       return fail({ code: 'NOT_FOUND', message: 'Support request not found.' });
     }
+    assertCohortAccess(user, request.cohortId);
+
+    const adminResponse = emptyToNull(data.adminResponse) ?? request.adminResponse;
+    // Re-saving an unchanged request must not create another response alert.
+    if (request.status === data.status && request.adminResponse === adminResponse) {
+      return ok({ id: request.id });
+    }
 
     const resolving = data.status === SupportRequestStatus.RESOLVED;
     await prisma.supportRequest.update({
       where: { id: request.id },
       data: {
         status: data.status,
-        adminResponse: emptyToNull(data.adminResponse) ?? request.adminResponse,
+        adminResponse,
         handledById: user.id,
         resolvedAt: resolving ? (request.resolvedAt ?? new Date()) : null,
       },

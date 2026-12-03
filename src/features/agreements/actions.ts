@@ -13,6 +13,7 @@ import { getStorageProvider } from '@/lib/storage';
 import { mapActionError, ok, fail, type ActionResult } from '@/lib/actions/result';
 import { getAgreementTemplate } from './content';
 import { renderAgreementPdf } from './pdf';
+import { agreementPersonSelect, registeredSigningName } from './signing-name';
 
 const signSchema = z.object({
   cohortId: z.string().cuid(),
@@ -57,8 +58,8 @@ export async function signAgreement(formData: FormData): Promise<ActionResult<{ 
         OR: [{ mentorId: user.id }, { menteeId: user.id }],
       },
       include: {
-        mentor: { select: { id: true, name: true } },
-        mentee: { select: { id: true, name: true } },
+        mentor: { select: agreementPersonSelect },
+        mentee: { select: agreementPersonSelect },
       },
     });
     if (!match) {
@@ -80,9 +81,17 @@ export async function signAgreement(formData: FormData): Promise<ActionResult<{ 
     // QA-AGREE-005: the typed name IS the signature, but it must match the
     // signer's registered name (case/whitespace-insensitive). An e-signature that
     // accepts an arbitrary name has no integrity on a legal/confidentiality record.
-    const signerName = match.mentorId === user.id ? match.mentor.name : match.mentee.name;
+    const role = match.mentorId === user.id ? 'mentor' : 'mentee';
+    const signerName = registeredSigningName(role === 'mentor' ? match.mentor : match.mentee, role);
+    if (!signerName) {
+      return fail({
+        code: 'VALIDATION',
+        message: 'Add your full name to your profile before signing.',
+        fieldErrors: { typedName: ['Add your full name to your profile before signing.'] },
+      });
+    }
     const normalizeName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
-    if (signerName && normalizeName(typedName) !== normalizeName(signerName)) {
+    if (normalizeName(typedName) !== normalizeName(signerName)) {
       return fail({
         code: 'VALIDATION',
         message: `Please sign with your full name as registered: ${signerName}.`,

@@ -17,7 +17,7 @@ export default async function AgreementsPage() {
   if (!ctx.eligible) {
     return (
       <section className="space-y-3">
-        <h1 className="font-display text-h1 font-semibold tracking-tight text-ink">{t('title')}</h1>
+        <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">{t('title')}</h1>
         <p className="text-muted-foreground">{t('notEligible')}</p>
       </section>
     );
@@ -32,7 +32,7 @@ export default async function AgreementsPage() {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="font-display text-h1 font-semibold tracking-tight text-ink">{t('title')}</h1>
+        <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">{t('title')}</h1>
         <p className="text-muted-foreground">{t('subtitle')}</p>
       </div>
 
@@ -49,7 +49,7 @@ export default async function AgreementsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 {template.intro.map((para, i) => (
-                  <p key={i} className="text-sm text-muted-foreground">
+                  <p key={i} className="text-muted-foreground text-sm">
                     {para}
                   </p>
                 ))}
@@ -67,7 +67,11 @@ export default async function AgreementsPage() {
                     </span>
                     {signed.hasPdf ? (
                       <Button asChild size="sm" variant="outline">
-                        <a href={`/api/agreements/${signed.id}/pdf`} target="_blank" rel="noreferrer">
+                        <a
+                          href={`/api/agreements/${signed.id}/pdf`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
                           {t('download')}
                         </a>
                       </Button>
@@ -81,6 +85,7 @@ export default async function AgreementsPage() {
                       cohortId={ctx.cohortId}
                       type={type}
                       consentText={template.consent}
+                      registeredName={ctx.registeredName}
                     />
                   </div>
                 )}

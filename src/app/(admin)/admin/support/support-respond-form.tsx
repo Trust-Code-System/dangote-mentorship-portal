@@ -4,10 +4,7 @@ import { useActionState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { SupportRequestStatus } from '@prisma/client';
-import {
-  respondToSupportRequestForm,
-  type SupportActionState,
-} from '@/features/support/actions';
+import { respondToSupportRequestForm, type SupportActionState } from '@/features/support/actions';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -58,6 +55,7 @@ export function SupportRespondForm({
           id={`resp-${requestId}`}
           name="adminResponse"
           maxLength={4000}
+          disabled={pending}
           defaultValue={initialResponse}
           placeholder={t('responseHint')}
         />
@@ -67,7 +65,7 @@ export function SupportRespondForm({
           <Label htmlFor={`status-${requestId}`} className="text-xs">
             {tc('status')}
           </Label>
-          <Select name="status" defaultValue={status}>
+          <Select key={status} name="status" defaultValue={status} disabled={pending}>
             <SelectTrigger id={`status-${requestId}`} className="h-9 w-auto">
               <SelectValue />
             </SelectTrigger>
@@ -85,7 +83,7 @@ export function SupportRespondForm({
         </Button>
       </div>
       {state && !state.ok ? (
-        <p className="text-sm text-destructive">
+        <p className="text-destructive text-sm">
           {state.error.code === 'VALIDATION' ? tc('errorBody') : state.error.message}
         </p>
       ) : null}

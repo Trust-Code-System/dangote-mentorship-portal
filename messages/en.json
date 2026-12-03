@@ -814,6 +814,9 @@
     "sign": "Sign agreement",
     "signing": "Signing…",
     "typedNameLabel": "Type your full name to sign",
+    "registeredNameHint": "Sign using your registered full name: {name}.",
+    "missingNameHint": "Add your full name to your profile before signing.",
+    "updateProfile": "Update my profile",
     "signedConfirmation": "Signed — thank you.",
     "conflict": "You have already signed this agreement.",
     "forbidden": "You need an active pairing before you can sign."
@@ -1483,7 +1486,17 @@
     "prefsSaved": "Preferences saved.",
     "digest": {
       "subject": "Your mentorship digest ({count})",
-      "intro": "Here's what happened in your programme — {count} update(s):"
+      "intro": "{count, plural, one {You have # new update in your programme.} other {You have # new updates in your programme.}}",
+      "heading": "Your mentorship digest",
+      "programme": "Dangote Mentorship Programme",
+      "viewUpdate": "View update",
+      "reviewRequests": "Review support requests",
+      "openPortal": "Open notifications",
+      "preferences": "Manage email preferences",
+      "footer": "You receive this digest because email notifications are enabled for your mentorship account.",
+      "supportRequests": "{count, plural, one {# new support request} other {# new support requests}}",
+      "supportSummary": "Review each request in the support queue. Private request details are available only inside the portal.",
+      "updateCount": "{count, plural, one {# update} other {# updates}}"
     },
     "types": {
       "profile_incomplete": {
