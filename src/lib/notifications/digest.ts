@@ -3,6 +3,7 @@ import { createTranslator } from 'next-intl';
 import { prisma } from '@/lib/db/prisma';
 import { sendEmail } from '@/lib/mail';
 import type enMessages from '../../../messages/en.json';
+import { digestPortalOrigin, renderDigestEmail } from './digest-template';
 
 // Daily digest sender (experience-layer.md §1.10 batching). Collects every
 // notification still owed an email (`emailPending`), groups by recipient, sends a
@@ -37,10 +38,14 @@ export async function sendDailyDigests(): Promise<DigestResult> {
   const pending = await prisma.notification.findMany({
     where: { emailPending: true, emailedAt: null, deletedAt: null },
     orderBy: { createdAt: 'asc' },
-    include: { user: { select: { id: true, email: true, locale: true } } },
+    include: {
+      user: { select: { id: true, email: true, locale: true } },
+      cohort: { select: { name: true } },
+    },
     take: MAX_PENDING_PER_RUN,
   });
   if (pending.length === 0) return { usersEmailed: 0, notificationsSent: 0 };
+  const portalUrl = digestPortalOrigin(process.env.AUTH_URL, process.env.NODE_ENV === 'production');
 
   // Group by recipient.
   const byUser = new Map<string, typeof pending>();
@@ -68,14 +73,29 @@ export async function sendDailyDigests(): Promise<DigestResult> {
           namespace: 'notifications.digest',
         });
 
-        const lines = items.map((n) => `• ${n.title}${n.body ? ` — ${n.body}` : ''}`);
-        const text = `${t('intro', { count: items.length })}\n\n${lines.join('\n')}`;
+        const message = renderDigestEmail(items, {
+          portalUrl,
+          locale: localeCode,
+          copy: {
+            subject: t('subject', { count: items.length }),
+            heading: t('heading'),
+            programme: t('programme'),
+            intro: t('intro', { count: items.length }),
+            viewUpdate: t('viewUpdate'),
+            reviewRequests: t('reviewRequests'),
+            openPortal: t('openPortal'),
+            preferences: t('preferences'),
+            footer: t('footer'),
+            supportRequests: (count) => t('supportRequests', { count }),
+            supportSummary: (count) => t('supportSummary', { count }),
+            updateCount: (count) => t('updateCount', { count }),
+          },
+        });
 
         if (recipient.email) {
           await sendEmail({
             to: recipient.email,
-            subject: t('subject', { count: items.length }),
-            text,
+            ...message,
           });
           usersEmailed += 1;
         }

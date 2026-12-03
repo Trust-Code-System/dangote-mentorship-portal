@@ -1,6 +1,7 @@
 import 'server-only';
 import { AgreementType, MatchStatus } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
+import { agreementPersonSelect, registeredSigningName } from './signing-name';
 
 export interface SignedAgreement {
   id: string;
@@ -16,6 +17,7 @@ export type AgreementContext =
       cohortId: string;
       role: 'mentor' | 'mentee';
       counterpartName: string | null;
+      registeredName: string | null;
       signed: SignedAgreement[];
     };
 
@@ -34,8 +36,8 @@ export async function getAgreementContext(userId: string): Promise<AgreementCont
     },
     orderBy: { acceptedAt: 'desc' },
     include: {
-      mentor: { select: { id: true, name: true } },
-      mentee: { select: { id: true, name: true } },
+      mentor: { select: agreementPersonSelect },
+      mentee: { select: agreementPersonSelect },
     },
   });
 
@@ -55,6 +57,7 @@ export async function getAgreementContext(userId: string): Promise<AgreementCont
     cohortId: match.cohortId,
     role,
     counterpartName,
+    registeredName: registeredSigningName(role === 'mentor' ? match.mentor : match.mentee, role),
     signed: signed.map((a) => ({
       id: a.id,
       type: a.type,
