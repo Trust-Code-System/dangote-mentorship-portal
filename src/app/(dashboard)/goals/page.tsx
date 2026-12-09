@@ -64,18 +64,7 @@ export default async function GoalsPage() {
                 <GoalForm
                   mode="create"
                   cohortId={pairing.cohortId}
-                  initial={
-                    newGoalDraft ??
-                    (extended
-                      ? {
-                          title: '',
-                          settingDetails: JSON.stringify({
-                            menteeName: user.name ?? '',
-                            mentorName: pairing.mentorName ?? '',
-                          }),
-                        }
-                      : undefined)
-                  }
+                  initial={newGoalDraft ?? undefined}
                   extended={extended}
                   enableDraft
                 />

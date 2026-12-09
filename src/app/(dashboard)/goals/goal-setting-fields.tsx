@@ -10,7 +10,7 @@ import {
   type GoalSettingDetails,
 } from '@/features/goals/setting-schema';
 
-/** The updated paper form's context, alignment, follow-up and mentee acceptance. */
+/** Goal support, follow-up and mentee acceptance, without duplicate profile fields. */
 export function GoalSettingFields({
   value,
   onChange,
@@ -24,35 +24,8 @@ export function GoalSettingFields({
   function set<K extends keyof GoalSettingDetails>(key: K, next: GoalSettingDetails[K]) {
     onChange(JSON.stringify({ ...d, [key]: next }));
   }
-  const fields: {
-    key: 'menteeName' | 'mentorName' | 'batch' | 'department' | 'sessionDate';
-    label: string;
-    type?: string;
-  }[] = [
-    { key: 'menteeName', label: 'Mentee name' },
-    { key: 'mentorName', label: 'Mentor name' },
-    { key: 'batch', label: 'Batch' },
-    { key: 'department', label: 'Department / unit' },
-    { key: 'sessionDate', label: 'Date of goal-setting session', type: 'date' },
-  ];
   return (
     <div className="border-border space-y-6 border-t pt-5">
-      <section className="space-y-4">
-        <h3 className="font-semibold">Basic information</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {fields.map((f) => (
-            <div key={f.key} className="space-y-1.5">
-              <Label htmlFor={`${prefix}-${f.key}`}>{f.label}</Label>
-              <Input
-                id={`${prefix}-${f.key}`}
-                type={f.type ?? 'text'}
-                value={d[f.key]}
-                onChange={(e) => set(f.key, e.target.value)}
-              />
-            </div>
-          ))}
-        </div>
-      </section>
       <fieldset className="space-y-3">
         <legend className="font-semibold">
           How can your mentor support you? Select all that apply.
@@ -144,7 +117,7 @@ export function GoalSettingFields({
           checked={d.accepted}
           onChange={(e) => set('accepted', e.target.checked)}
         />
-        I confirm these goals and actions as the mentee named above.
+        I confirm these goals and actions as the mentee.
       </label>
       <p className="text-muted-foreground text-xs">
         Your mentor signs off through their own account when approving this goal. Save a second goal
