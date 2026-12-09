@@ -72,7 +72,18 @@ test.describe('2026/2027 source forms', () => {
       await expect(page.getByRole('heading', { name: f.title, exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Preview updated goal-setting form' }).click();
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next step' }).click();
-    await expect(page.getByLabel('Mentee name', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Basic information', exact: true })).toHaveCount(
+      0,
+    );
+    for (const label of [
+      'Mentee name',
+      'Mentor name',
+      'Batch',
+      'Department / unit',
+      'Date of goal-setting session',
+    ]) {
+      await expect(page.getByLabel(label, { exact: true })).toHaveCount(0);
+    }
     await expect(page.getByLabel('Next review date', { exact: true })).toHaveAttribute(
       'type',
       'date',

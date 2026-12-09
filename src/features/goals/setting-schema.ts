@@ -18,6 +18,8 @@ const text = z.string().trim().max(2000).default('');
 const date = z.union([z.literal(''), z.iso.date()]).default('');
 
 export const goalSettingDetailsSchema = z.object({
+  // Retain optional context from existing goals and drafts without requiring
+  // participants to re-enter profile information in the goal form.
   menteeName: text,
   mentorName: text,
   batch: text,
@@ -51,11 +53,6 @@ export function goalSettingReady(value: unknown): boolean {
   if (!result.success) return false;
   const d = result.data;
   return Boolean(
-    d.menteeName &&
-    d.mentorName &&
-    d.batch &&
-    d.department &&
-    d.sessionDate &&
     d.support.length &&
     (!d.support.includes('Other') || d.supportOther) &&
     d.commitment &&
