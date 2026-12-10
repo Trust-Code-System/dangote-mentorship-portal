@@ -1733,6 +1733,8 @@
     "languageSubtitle": "EN vs FR across all participants.",
     "matchingTitle": "Matching status",
     "matchingSubtitle": "Matched vs unmatched, by role.",
+    "matchingRole": "Role",
+    "cohortLabel": "Programme stream",
     "trainingTitle": "Training completion",
     "trainingSubtitle": "Onboarding training completed vs pending.",
     "goalsTitle": "Goal pipeline",

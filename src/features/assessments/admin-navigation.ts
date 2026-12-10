@@ -8,7 +8,7 @@ import { quarterlyAssessmentsEnabled } from './policy';
 /** Use the same active, authorised cohort as the admin assessments page. */
 export const adminQuarterlyAssessmentsEnabled = cache(async (user: SessionUser) => {
   const cohort = await prisma.cohort.findFirst({
-    where: { deletedAt: null, status: CohortStatus.ACTIVE, ...adminCohortFilter(user) },
+    where: { deletedAt: null, status: CohortStatus.ACTIVE, id: adminCohortFilter(user).cohortId },
     orderBy: { createdAt: 'desc' },
     select: { id: true },
   });
