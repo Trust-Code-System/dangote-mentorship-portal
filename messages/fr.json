@@ -1733,6 +1733,8 @@
     "languageSubtitle": "EN vs FR parmi tous les participants.",
     "matchingTitle": "Statut de jumelage",
     "matchingSubtitle": "Jumelés vs non jumelés, par rôle.",
+    "matchingRole": "Rôle",
+    "cohortLabel": "Cohorte du programme",
     "trainingTitle": "Achèvement de la formation",
     "trainingSubtitle": "Formation d’intégration terminée vs en attente.",
     "goalsTitle": "Pipeline des objectifs",

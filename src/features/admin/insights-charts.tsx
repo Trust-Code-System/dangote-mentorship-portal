@@ -44,6 +44,7 @@ export interface ChartLabels {
   mentees: string;
   matched: string;
   unmatched: string;
+  matchingRole: string;
   completed: string;
   pending: string;
   submitted: string;
@@ -56,18 +57,21 @@ function ChartCard({
   title,
   subtitle,
   children,
+  footer,
 }: {
   title: string;
   subtitle: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-2xl border border-border bg-surface p-5 shadow-elevation">
+    <section className="border-border bg-surface shadow-elevation min-w-0 rounded-2xl border p-5">
       <div className="mb-4 space-y-0.5">
-        <h2 className="font-display text-h3 font-semibold text-ink">{title}</h2>
+        <h2 className="font-display text-h3 text-ink font-semibold">{title}</h2>
         <p className="text-small text-ink-3">{subtitle}</p>
       </div>
       <div className="h-[260px] w-full">{children}</div>
+      {footer}
     </section>
   );
 }
@@ -85,14 +89,9 @@ const axisProps = {
   axisLine: { stroke: C.border },
 } as const;
 
-export function InsightsCharts({
-  data,
-  labels,
-}: {
-  data: AdminInsights;
-  labels: ChartLabels;
-}) {
-  const roleName = (g: 'mentors' | 'mentees') => (g === 'mentors' ? labels.mentors : labels.mentees);
+export function InsightsCharts({ data, labels }: { data: AdminInsights; labels: ChartLabels }) {
+  const roleName = (g: 'mentors' | 'mentees') =>
+    g === 'mentors' ? labels.mentors : labels.mentees;
 
   const matchingData = data.matching.map((m) => ({
     name: roleName(m.group),
@@ -150,7 +149,39 @@ export function InsightsCharts({
       </ChartCard>
 
       {/* Matching status — stacked bar */}
-      <ChartCard title={labels.matchingTitle} subtitle={labels.matchingSubtitle}>
+      <ChartCard
+        title={labels.matchingTitle}
+        subtitle={labels.matchingSubtitle}
+        footer={
+          <table className="mt-4 w-full border-t text-left text-sm">
+            <caption className="sr-only">{labels.matchingTitle}</caption>
+            <thead className="text-ink-3">
+              <tr>
+                <th scope="col" className="py-2 font-medium">
+                  {labels.matchingRole}
+                </th>
+                <th scope="col" className="py-2 text-right font-medium">
+                  {labels.matched}
+                </th>
+                <th scope="col" className="py-2 text-right font-medium">
+                  {labels.unmatched}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.matching.map((row) => (
+                <tr key={row.group}>
+                  <th scope="row" className="py-1 font-medium">
+                    {roleName(row.group)}
+                  </th>
+                  <td className="py-1 text-right tabular-nums">{row.a}</td>
+                  <td className="py-1 text-right tabular-nums">{row.b}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        }
+      >
         <ResponsiveContainer
           width="100%"
           height="100%"
@@ -216,6 +247,6 @@ export function InsightsCharts({
 
 function EmptyChart({ label }: { label: string }) {
   return (
-    <div className="flex h-full items-center justify-center text-small text-ink-3">{label}</div>
+    <div className="text-small text-ink-3 flex h-full items-center justify-center">{label}</div>
   );
 }
