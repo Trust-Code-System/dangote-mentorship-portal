@@ -8,7 +8,7 @@ export function SubmitGoal({ goalId, label }: { goalId: string; label: string })
   return (
     <form action={action} className="space-y-2">
       <input type="hidden" name="goalId" value={goalId} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending ? 'Submitting…' : label}
       </Button>
       {state && !state.ok ? (

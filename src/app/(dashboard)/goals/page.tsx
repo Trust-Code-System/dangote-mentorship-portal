@@ -6,6 +6,7 @@ import { getDraft } from '@/features/drafts/data';
 import { GOAL_STAGE_ORDER } from '@/features/goals/stage';
 import type { GoalDraftFields } from '@/features/goals/smart';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Toaster } from '@/components/ui/toaster';
 import { GoalForm } from './goal-form';
 import { GoalCard } from './goal-card';
 import { prisma } from '@/lib/db/prisma';
@@ -13,6 +14,7 @@ import { prisma } from '@/lib/db/prisma';
 export default async function GoalsPage() {
   const user = await requireUser();
   const t = await getTranslations('goals');
+  const tc = await getTranslations('common');
 
   const stageLabels = Object.fromEntries(
     GOAL_STAGE_ORDER.map((s) => [s, t(`stage.${s}`)]),
@@ -53,6 +55,7 @@ export default async function GoalsPage() {
 
   return (
     <div className="space-y-6">
+      <Toaster closeLabel={tc('close')} />
       <div className="space-y-1">
         <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">{t('title')}</h1>
         <p className="text-body text-ink-2">{t('subtitle')}</p>

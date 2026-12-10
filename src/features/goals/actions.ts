@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { revalidateMentorshipProgress } from '@/features/journey/revalidate';
 import { getLocale } from 'next-intl/server';
 import { z } from 'zod';
-import { GoalStage, GoalStatus } from '@prisma/client';
+import { GoalStage, GoalStatus, RoleName } from '@prisma/client';
 import { goalSettingReady } from './setting-schema';
 import { goalSaveSchema } from './save-schema';
 import { prisma } from '@/lib/db/prisma';
@@ -185,6 +185,104 @@ export async function saveGoal(formData: FormData): Promise<ActionResult<{ id: s
 // ── Submit for review (mentee) ──────────────────────────────────────────────
 
 const idSchema = z.object({ goalId: z.string().cuid() });
+
+const deleteDraftSchema = idSchema.extend({
+  confirmed: z.literal('true'),
+  expectedUpdatedAt: z.iso.datetime(),
+});
+
+/** Permanently discard the current mentee's private draft and its saved edits. */
+export async function deleteGoalDraft(formData: FormData): Promise<ActionResult<{ id: string }>> {
+  try {
+    const user = await requireUser();
+    await requirePortalAccess(user);
+    if (!user.roles.includes(RoleName.MENTEE)) {
+      return fail({ code: 'FORBIDDEN', message: 'Only mentees can delete their own goal drafts.' });
+    }
+    const { goalId, expectedUpdatedAt } = deleteDraftSchema.parse({
+      goalId: formData.get('goalId'),
+      confirmed: formData.get('confirmed'),
+      expectedUpdatedAt: formData.get('expectedUpdatedAt'),
+    });
+
+    const result = await prisma.$transaction(async (tx) => {
+      const goal = await tx.goal.findUnique({
+        where: { id: goalId },
+        select: {
+          id: true,
+          cohortId: true,
+          menteeId: true,
+          status: true,
+          deletedAt: true,
+          updatedAt: true,
+          _count: { select: { evidenceFiles: true } },
+        },
+      });
+      if (!goal || goal.deletedAt || goal.menteeId !== user.id) {
+        return fail({ code: 'NOT_FOUND', message: 'Goal draft not found.' });
+      }
+      if (goal.status !== GoalStatus.DRAFT) {
+        return fail({ code: 'CONFLICT', message: 'Only draft goals can be deleted.' });
+      }
+      const expectedVersion = new Date(expectedUpdatedAt);
+      if (goal.updatedAt.getTime() !== expectedVersion.getTime()) {
+        return fail({
+          code: 'CONFLICT',
+          message: 'This goal changed. Refresh the page and try again.',
+        });
+      }
+      // Drafts cannot normally have uploads. Protect legacy evidence rather
+      // than orphaning private storage objects through the cascading delete.
+      if (goal._count.evidenceFiles > 0) {
+        return fail({
+          code: 'CONFLICT',
+          message: 'This draft has uploaded evidence. Contact an administrator for help.',
+        });
+      }
+      // Re-check ownership and status in the DELETE itself: submitting from
+      // another tab must never turn this into deletion of a submitted goal.
+      const deleted = await tx.goal.deleteMany({
+        where: {
+          id: goalId,
+          menteeId: user.id,
+          status: GoalStatus.DRAFT,
+          deletedAt: null,
+          updatedAt: expectedVersion,
+          evidenceFiles: { none: {} },
+        },
+      });
+      if (deleted.count !== 1) {
+        return fail({
+          code: 'CONFLICT',
+          message: 'This goal changed. Refresh the page and try again.',
+        });
+      }
+      await tx.formDraft.deleteMany({
+        where: { userId: user.id, formKey: `goal:${goalId}` },
+      });
+      await writeAuditLog(
+        {
+          actorId: user.id,
+          cohortId: goal.cohortId,
+          action: 'goal.draft_deleted',
+          entityType: 'Goal',
+          entityId: goalId,
+          metadata: { permanent: true },
+        },
+        tx,
+      );
+      return ok({ id: goalId });
+    });
+
+    if (result.ok) {
+      revalidatePath('/goals');
+      revalidateMentorshipProgress();
+    }
+    return result;
+  } catch (error) {
+    return mapActionError(error);
+  }
+}
 
 export async function submitGoal(formData: FormData): Promise<ActionResult<{ id: string }>> {
   try {
