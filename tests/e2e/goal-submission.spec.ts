@@ -167,6 +167,135 @@ test.describe.serial('goal submission regression', () => {
         await reviewerContext.close();
       }
     });
+
+    test(`confirms and permanently deletes only the selected draft at ${viewport.width}px`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(120_000);
+      const title = `Delete draft ${viewport.width}px: ${'x'.repeat(120)}`;
+      const draft = await db.goal.create({ data: { cohortId, menteeId: mentee.id, title } });
+      const review = await db.goalReview.create({
+        data: { goalId: draft.id, reviewerId: mentor.id, comment: 'Previous revision feedback' },
+      });
+      const savedEdit = await db.formDraft.create({
+        data: { userId: mentee.id, cohortId, formKey: `goal:${draft.id}`, data: { title } },
+      });
+      const protectedGoal = await db.goal.create({
+        data: {
+          cohortId,
+          menteeId: mentee.id,
+          title: `Keep submitted goal ${viewport.width}px`,
+          status: 'SUBMITTED',
+        },
+      });
+      const otherEdit = await db.formDraft.create({
+        data: {
+          userId: mentee.id,
+          cohortId,
+          formKey: `goal:${protectedGoal.id}`,
+          data: { title: protectedGoal.title },
+        },
+      });
+      try {
+        await page.setViewportSize(viewport);
+        await signInForAudit(page, mentee.email, process.env.SEED_DEFAULT_PASSWORD!);
+        await page.goto('/goals');
+        const card = page
+          .locator('.shadow-elevation')
+          .filter({ has: page.getByText(title, { exact: true }) });
+        const protectedCard = page
+          .locator('.shadow-elevation')
+          .filter({ has: page.getByText(protectedGoal.title, { exact: true }) });
+        await expect(
+          protectedCard.getByRole('button', { name: 'Delete draft', exact: true }),
+        ).toHaveCount(0);
+        await card.getByRole('button', { name: 'Delete draft', exact: true }).click();
+        const dialog = page.getByRole('alertdialog', { name: 'Delete this draft?' });
+        const positions = await dialog.evaluate(async (element) => {
+          const samples: { centered: boolean; insideViewport: boolean }[] = [];
+          const animations = element.getAnimations();
+          do {
+            const box = element.getBoundingClientRect();
+            samples.push({
+              centered: Math.abs(box.x + box.width / 2 - window.innerWidth / 2) < 2,
+              insideViewport: box.left >= 0 && box.right <= window.innerWidth,
+            });
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          } while (animations.some((animation) => animation.playState === 'running'));
+          return samples;
+        });
+        expect(positions.every((position) => position.centered && position.insideViewport)).toBe(
+          true,
+        );
+        await expect(dialog).toContainText(title);
+        await expect(dialog).toContainText('This cannot be undone.');
+        await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+        expect(await db.goal.findUnique({ where: { id: draft.id } })).not.toBeNull();
+        await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(card).toHaveCount(1);
+        await card.getByRole('button', { name: 'Delete draft', exact: true }).click();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toHaveCount(0);
+        expect(await db.goal.findUnique({ where: { id: draft.id } })).not.toBeNull();
+        await card.getByRole('button', { name: 'Delete draft', exact: true }).click();
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        ).toBe(true);
+        await page.screenshot({
+          path: testInfo.outputPath('delete-draft-confirmation.png'),
+          animations: 'disabled',
+        });
+        await dialog.getByRole('button', { name: 'Permanently delete draft', exact: true }).click();
+        await expect(page.getByText('Draft permanently deleted.', { exact: true })).toBeVisible();
+        await expect(card).toHaveCount(0, { timeout: 15_000 });
+        expect(await db.goal.findUnique({ where: { id: draft.id } })).toBeNull();
+        expect(await db.goalReview.findUnique({ where: { id: review.id } })).toBeNull();
+        expect(await db.formDraft.findUnique({ where: { id: savedEdit.id } })).toBeNull();
+        expect(await db.formDraft.findUnique({ where: { id: otherEdit.id } })).not.toBeNull();
+        expect((await db.goal.findUniqueOrThrow({ where: { id: protectedGoal.id } })).status).toBe(
+          'SUBMITTED',
+        );
+        expect(
+          await db.auditLog.count({
+            where: { actorId: mentee.id, action: 'goal.draft_deleted', entityId: draft.id },
+          }),
+        ).toBe(1);
+        await page.reload();
+        await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+        await expect(protectedCard).toHaveCount(1);
+      } finally {
+        await db.formDraft.deleteMany({ where: { id: otherEdit.id } });
+      }
+    });
+
+    test(`refuses deletion if a draft was submitted while confirmation was open at ${viewport.width}px`, async ({
+      page,
+    }) => {
+      const title = `Concurrent goal submission ${viewport.width}px`;
+      const goal = await db.goal.create({ data: { cohortId, menteeId: mentee.id, title } });
+      await page.setViewportSize(viewport);
+      await signInForAudit(page, mentee.email, process.env.SEED_DEFAULT_PASSWORD!);
+      await page.goto('/goals');
+      const card = page
+        .locator('.shadow-elevation')
+        .filter({ has: page.getByText(title, { exact: true }) });
+      await card.getByRole('button', { name: 'Delete draft', exact: true }).click();
+      await db.goal.update({ where: { id: goal.id }, data: { status: 'SUBMITTED' } });
+      const dialog = page.getByRole('alertdialog', { name: 'Delete this draft?' });
+      await dialog.getByRole('button', { name: 'Permanently delete draft', exact: true }).click();
+      await expect(dialog.getByRole('alert')).toHaveText('Only draft goals can be deleted.');
+      expect(await db.goal.findUnique({ where: { id: goal.id } })).toMatchObject({
+        status: 'SUBMITTED',
+        deletedAt: null,
+      });
+      expect(
+        await db.auditLog.count({ where: { action: 'goal.draft_deleted', entityId: goal.id } }),
+      ).toBe(0);
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await page.reload();
+      await expect(card.getByRole('button', { name: 'Delete draft', exact: true })).toHaveCount(0);
+    });
   }
 
   test('an older draft without setting details can be completed and submitted', async ({

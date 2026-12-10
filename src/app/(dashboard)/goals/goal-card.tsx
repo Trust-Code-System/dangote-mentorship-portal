@@ -12,6 +12,7 @@ import { ReviewForm } from './review-form';
 import { EvidenceUpload } from './evidence-upload';
 import { parseGoalSettingDetails } from '@/features/goals/setting-schema';
 import { SubmitGoal } from './submit-goal';
+import { DeleteGoalDraft } from './delete-goal-draft';
 
 function fmtDate(d: Date | null): string {
   return d ? d.toISOString().slice(0, 10) : '—';
@@ -178,7 +179,16 @@ export async function GoalCard({
                 />
               </div>
             </details>
-            <SubmitGoal goalId={goal.id} label={t('submitForReview')} />
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
+              <SubmitGoal goalId={goal.id} label={t('submitForReview')} />
+              {goal.status === GoalStatus.DRAFT ? (
+                <DeleteGoalDraft
+                  goalId={goal.id}
+                  title={goal.title}
+                  updatedAt={goal.updatedAt.toISOString()}
+                />
+              ) : null}
+            </div>
           </div>
         ) : null}
 

@@ -11,7 +11,7 @@ import {
 import { useToast } from './use-toast';
 
 // Mount once near the app root. Renders queued toasts from the use-toast store.
-export function Toaster() {
+export function Toaster({ closeLabel = 'Close' }: { closeLabel?: string }) {
   const { toasts } = useToast();
   return (
     <ToastProvider>
@@ -21,7 +21,7 @@ export function Toaster() {
             {title && <ToastTitle>{title}</ToastTitle>}
             {description && <ToastDescription>{description}</ToastDescription>}
           </div>
-          <ToastClose />
+          <ToastClose aria-label={closeLabel} />
         </Toast>
       ))}
       <ToastViewport />
