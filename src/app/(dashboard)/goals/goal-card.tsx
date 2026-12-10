@@ -21,10 +21,12 @@ export async function GoalCard({
   goal,
   viewer,
   stageLabels,
+  extended = false,
 }: {
   goal: GoalWithDetail;
   viewer: 'mentee' | 'mentor';
   stageLabels: Record<GoalStage, string>;
+  extended?: boolean;
 }) {
   const t = await getTranslations('goals');
 
@@ -160,7 +162,7 @@ export async function GoalCard({
                 <GoalForm
                   mode="edit"
                   goalId={goal.id}
-                  extended={Boolean(setting)}
+                  extended={extended || Boolean(setting)}
                   initial={{
                     title: goal.title,
                     competency: goal.competency,

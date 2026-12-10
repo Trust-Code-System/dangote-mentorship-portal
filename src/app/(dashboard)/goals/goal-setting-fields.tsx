@@ -25,7 +25,11 @@ export function GoalSettingFields({
     onChange(JSON.stringify({ ...d, [key]: next }));
   }
   return (
-    <div className="border-border space-y-6 border-t pt-5">
+    <div
+      id={`${prefix}-settingDetails`}
+      tabIndex={-1}
+      className="border-border space-y-6 border-t pt-5"
+    >
       <fieldset className="space-y-3">
         <legend className="font-semibold">
           How can your mentor support you? Select all that apply.

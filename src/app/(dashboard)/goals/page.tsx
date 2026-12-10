@@ -29,19 +29,27 @@ export default async function GoalsPage() {
 
   const newGoalDraft =
     isMentee && pairing ? await getDraft<GoalDraftFields>(user.id, 'goal:new') : null;
-  const extended = pairing
-    ? Boolean(
-        await prisma.featureFlag.findFirst({
-          where: {
-            cohortId: pairing.cohortId,
-            key: 'phase2_goal_setting',
-            enabled: true,
-            deletedAt: null,
-          },
-          select: { id: true },
-        }),
-      )
-    : false;
+  const goalCohortIds = [
+    ...new Set([
+      ...(pairing ? [pairing.cohortId] : []),
+      ...menteeGoals.map((goal) => goal.cohortId),
+    ]),
+  ];
+  const extendedCohorts = new Set(
+    goalCohortIds.length
+      ? (
+          await prisma.featureFlag.findMany({
+            where: {
+              cohortId: { in: goalCohortIds },
+              key: 'phase2_goal_setting',
+              enabled: true,
+              deletedAt: null,
+            },
+            select: { cohortId: true },
+          })
+        ).map((flag) => flag.cohortId)
+      : [],
+  );
 
   return (
     <div className="space-y-6">
@@ -65,7 +73,7 @@ export default async function GoalsPage() {
                   mode="create"
                   cohortId={pairing.cohortId}
                   initial={newGoalDraft ?? undefined}
-                  extended={extended}
+                  extended={extendedCohorts.has(pairing.cohortId)}
                   enableDraft
                 />
               </CardContent>
@@ -78,7 +86,13 @@ export default async function GoalsPage() {
               ) : (
                 <div className="space-y-4">
                   {menteeGoals.map((goal) => (
-                    <GoalCard key={goal.id} goal={goal} viewer="mentee" stageLabels={stageLabels} />
+                    <GoalCard
+                      key={goal.id}
+                      goal={goal}
+                      viewer="mentee"
+                      stageLabels={stageLabels}
+                      extended={extendedCohorts.has(goal.cohortId)}
+                    />
                   ))}
                 </div>
               )}
