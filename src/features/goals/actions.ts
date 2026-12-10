@@ -6,7 +6,8 @@ import { revalidateMentorshipProgress } from '@/features/journey/revalidate';
 import { getLocale } from 'next-intl/server';
 import { z } from 'zod';
 import { GoalStage, GoalStatus } from '@prisma/client';
-import { goalSettingDetailsSchema, goalSettingReady } from './setting-schema';
+import { goalSettingReady } from './setting-schema';
+import { goalSaveSchema } from './save-schema';
 import { prisma } from '@/lib/db/prisma';
 import { requireUser } from '@/lib/auth/rbac';
 import { requirePortalAccess } from '@/features/assessments/guard';
@@ -80,32 +81,6 @@ export async function requestGoalCoach(input: GoalDraftFields): Promise<ActionRe
 
 // ── Create / edit (mentee, own draft) ───────────────────────────────────────
 
-const saveSchema = z.object({
-  goalId: z.string().cuid().optional(),
-  title: z.string().trim().min(3).max(200),
-  competency: optionalText(120),
-  whyMatters: optionalText(2000),
-  currentLevel: optionalText(500),
-  desiredLevel: optionalText(500),
-  learningActivity: optionalText(2000),
-  successMeasure: optionalText(1000),
-  startDate: optionalText(40),
-  endDate: optionalText(40),
-  settingDetails: z
-    .string()
-    .max(20000)
-    .optional()
-    .transform((raw, ctx) => {
-      if (!raw) return undefined;
-      try {
-        return goalSettingDetailsSchema.parse(JSON.parse(raw));
-      } catch {
-        ctx.addIssue({ code: 'custom', message: 'Check the goal-setting details.' });
-        return z.NEVER;
-      }
-    }),
-});
-
 function saveDataFrom(form: FormData) {
   return {
     goalId: (form.get('goalId') as string) || undefined,
@@ -133,7 +108,7 @@ export async function saveGoal(formData: FormData): Promise<ActionResult<{ id: s
     // Assessment lock: a mentee with an overdue quarterly assessment cannot
     // act in the mentorship loop until they submit it (no-op for mentors/admins).
     await requirePortalAccess(user);
-    const data = saveSchema.parse(saveDataFrom(formData));
+    const data = goalSaveSchema.parse(saveDataFrom(formData));
 
     const fields = {
       title: data.title,

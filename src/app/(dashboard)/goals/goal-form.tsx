@@ -1,12 +1,14 @@
 'use client';
 
-import { useActionState, useEffect, useState, useTransition } from 'react';
+import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import { saveGoalForm, requestGoalCoach, type GoalActionState } from '@/features/goals/actions';
 import type { CoachResult } from '@/features/goals/coach';
 import type { GoalDraftFields, SmartDimension } from '@/features/goals/smart';
+import { goalSaveSchema } from '@/features/goals/save-schema';
+import type { ActionError } from '@/lib/actions/result';
 import { useFormDraft } from '@/components/use-form-draft';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,7 +53,7 @@ function SmartRail({
       <div
         className="bg-green absolute top-[1.35rem] left-4 h-0.5 rounded-full transition-[width] duration-500"
         style={{
-          width: `calc((100% - 2rem) * ${SMART_STEPS.length > 1 ? filledCount / (SMART_STEPS.length - 1) : 0})`,
+          width: `calc((100% - 2rem) * ${Math.min(1, filledCount / (SMART_STEPS.length - 1))})`,
         }}
         aria-hidden
       />
@@ -97,6 +99,19 @@ function SmartRail({
 
 type Values = Required<{ [K in keyof GoalDraftFields]: string }>;
 
+const FIELD_STEPS: Record<keyof Values, number> = {
+  title: 0,
+  competency: 0,
+  successMeasure: 1,
+  learningActivity: 2,
+  currentLevel: 2,
+  desiredLevel: 2,
+  whyMatters: 3,
+  startDate: 4,
+  endDate: 4,
+  settingDetails: 4,
+};
+
 const EMPTY: Values = {
   title: '',
   competency: '',
@@ -137,9 +152,20 @@ export function GoalForm({
 
   const [values, setValues] = useState<Values>({ ...EMPTY, ...normalize(initial) });
   const [activeStep, setActiveStep] = useState(0);
+  const [validationError, setValidationError] = useState<ActionError | null>(null);
+  const [focusTarget, setFocusTarget] = useState<{ field: keyof Values } | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [state, action, pending] = useActionState<GoalActionState, FormData>(saveGoalForm, null);
-
+  const error = validationError ?? (state && !state.ok ? state.error : null);
   const formKey = mode === 'edit' && goalId ? `goal:${goalId}` : 'goal:new';
+
+  useEffect(() => {
+    if (!focusTarget) return;
+    const field = document.getElementById(`${formKey}-${focusTarget.field}`);
+    if (field && formRef.current?.contains(field)) field.focus();
+    else formRef.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
+  }, [activeStep, focusTarget, formKey]);
+
   const { status: draftStatus, clear } = useFormDraft({
     formKey,
     values,
@@ -159,7 +185,10 @@ export function GoalForm({
     if (mode !== 'create') return;
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) setValues({ ...EMPTY });
+      if (!cancelled) {
+        setValues({ ...EMPTY });
+        setActiveStep(0);
+      }
     });
     return () => {
       cancelled = true;
@@ -169,6 +198,32 @@ export function GoalForm({
 
   function set<K extends keyof Values>(key: K, value: string) {
     setValues((v) => ({ ...v, [key]: value }));
+    setValidationError(null);
+  }
+
+  function goToField(field: string) {
+    if (!(field in FIELD_STEPS)) return;
+    const key = field as keyof Values;
+    setActiveStep(FIELD_STEPS[key]);
+    setFocusTarget({ field: key });
+  }
+
+  function validate(step?: number) {
+    const result = goalSaveSchema.safeParse(values);
+    if (result.success) {
+      setValidationError(null);
+      return true;
+    }
+    const fieldErrors = Object.fromEntries(
+      Object.entries(result.error.flatten().fieldErrors).filter(
+        ([field]) => step === undefined || FIELD_STEPS[field as keyof Values] === step,
+      ),
+    );
+    const firstField = Object.keys(fieldErrors)[0];
+    if (!firstField) return true;
+    setValidationError({ code: 'VALIDATION', message: t('checkFields'), fieldErrors });
+    goToField(firstField);
+    return false;
   }
 
   function runCoach() {
@@ -193,8 +248,12 @@ export function GoalForm({
 
   return (
     <form
+      ref={formRef}
       action={preview ? undefined : action}
-      onSubmit={preview ? (event) => event.preventDefault() : undefined}
+      noValidate
+      onSubmit={(event) => {
+        if (preview || !validate()) event.preventDefault();
+      }}
       className="space-y-5"
     >
       {goalId ? <input type="hidden" name="goalId" value={goalId} /> : null}
@@ -376,9 +435,36 @@ export function GoalForm({
         </div>
       ) : null}
 
-      {state && !state.ok ? (
-        <p className="text-destructive text-sm">
-          {state.error.code === 'VALIDATION' ? tc('errorBody') : state.error.message}
+      {error ? (
+        <div className="text-destructive space-y-2 text-sm" role="alert" tabIndex={-1}>
+          <p>
+            {error.code === 'VALIDATION' && error.fieldErrors ? t('checkFields') : error.message}
+          </p>
+          {Object.entries(error.fieldErrors ?? {}).map(([field, messages]) => (
+            <button
+              key={field}
+              type="button"
+              className="block text-left underline underline-offset-2"
+              onClick={() => goToField(field)}
+            >
+              {field === 'settingDetails'
+                ? t('settingDetails')
+                : field in FIELD_STEPS
+                  ? t(
+                      field === 'title'
+                        ? 'titleField'
+                        : (field as Exclude<keyof Values, 'title' | 'settingDetails'>),
+                    )
+                  : field}
+              : {messages.join(' ')}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {state?.ok ? (
+        <p role="status" className="text-green-strong text-sm">
+          {t('savedDraft')}
         </p>
       ) : null}
 
@@ -386,20 +472,25 @@ export function GoalForm({
         <Button
           type="button"
           variant="ghost"
-          disabled={activeStep === 0}
+          disabled={pending || activeStep === 0}
           onClick={() => setActiveStep((s) => Math.max(0, s - 1))}
         >
           Back
         </Button>
         {activeStep < SMART_STEPS.length - 1 ? (
           <Button
+            key="next-step"
             type="button"
-            onClick={() => setActiveStep((s) => Math.min(SMART_STEPS.length - 1, s + 1))}
+            onClick={(event) => {
+              event.preventDefault();
+              if (preview || validate(activeStep))
+                setActiveStep((s) => Math.min(SMART_STEPS.length - 1, s + 1));
+            }}
           >
             Next step <ArrowRight className="ml-2 size-4" />
           </Button>
         ) : (
-          <Button type="submit" disabled={pending || preview}>
+          <Button key="save-goal" type="submit" disabled={pending || preview}>
             {pending ? tc('loading') : mode === 'create' ? t('createGoal') : t('save')}
           </Button>
         )}

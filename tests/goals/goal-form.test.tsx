@@ -80,5 +80,76 @@ it.each(['create', 'edit'] as const)(
       department: '',
       sessionDate: '',
     });
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
+    expect(screen.getByRole('status')).toHaveTextContent('Goal saved as a draft');
+    if (mode === 'create') {
+      await waitFor(() => expect(screen.getByLabelText('Goal title')).toHaveValue(''));
+      expect(screen.getByRole('button', { name: /Next step/ })).toBeInTheDocument();
+    }
   },
 );
+
+function renderForm(initial = { title: '' }) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <GoalForm mode="create" initial={initial} />
+    </NextIntlClientProvider>,
+  );
+}
+
+it.each(['', '  ', 'ab', '  a  '])(
+  'keeps an invalid title %j on its step and focuses it',
+  (title) => {
+    renderForm({ title });
+    fireEvent.click(screen.getByRole('button', { name: /Next step/ }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Goal title: Enter at least 3 characters.');
+    expect(screen.getByLabelText('Goal title')).toHaveFocus();
+    expect(mocks.save).not.toHaveBeenCalled();
+  },
+);
+
+it('retains an overlong response and lets the mentee correct it before continuing', () => {
+  renderForm({ title: 'Improve delivery' });
+  fireEvent.click(screen.getByRole('button', { name: /Next step/ }));
+  const field = screen.getByLabelText('How success is measured');
+  fireEvent.change(field, { target: { value: 'x'.repeat(1001) } });
+  fireEvent.click(screen.getByRole('button', { name: /Next step/ }));
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'How success is measured: Use 1000 characters or fewer.',
+  );
+  expect(field).toHaveValue('x'.repeat(1001));
+  expect(field).toHaveFocus();
+  fireEvent.change(field, { target: { value: 'Complete every milestone' } });
+  fireEvent.click(screen.getByRole('button', { name: /Next step/ }));
+  expect(screen.getByLabelText('Learning activity')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('shows server field errors and returns to the hidden field without losing entered values', async () => {
+  mocks.save.mockResolvedValue({
+    ok: false,
+    error: {
+      code: 'VALIDATION',
+      message: 'Some fields are invalid.',
+      fieldErrors: { title: ['Check this title.'] },
+    },
+  });
+  renderForm({ title: 'Improve delivery' });
+  for (let step = 0; step < 4; step++)
+    fireEvent.click(screen.getByRole('button', { name: /Next step/ }));
+  fireEvent.submit(screen.getByRole('button', { name: 'Save goal' }).closest('form')!);
+  await waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent('Goal title: Check this title.'),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Goal title: Check this title.' }));
+  expect(screen.getByLabelText('Goal title')).toHaveValue('Improve delivery');
+  expect(screen.getByLabelText('Goal title')).toHaveFocus();
+  expect(mocks.refresh).not.toHaveBeenCalled();
+});
+
+it('prevents invalid hidden fields from reaching the server when submitting with Enter', () => {
+  renderForm({ title: ' ' });
+  fireEvent.submit(screen.getByLabelText('Goal title').closest('form')!);
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Goal title');
+});
