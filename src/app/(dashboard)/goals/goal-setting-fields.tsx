@@ -30,7 +30,7 @@ export function GoalSettingFields({
       tabIndex={-1}
       className="border-border space-y-6 border-t pt-5"
     >
-      <fieldset className="space-y-3">
+      <fieldset id={`${prefix}-support`} tabIndex={-1} className="space-y-3">
         <legend className="font-semibold">
           How can your mentor support you? Select all that apply.
         </legend>
@@ -79,7 +79,7 @@ export function GoalSettingFields({
           onChange={(e) => set('commitment', e.target.value)}
         />
       </div>
-      <fieldset className="space-y-3">
+      <fieldset id={`${prefix}-review-frequency`} tabIndex={-1} className="space-y-3">
         <legend className="font-semibold">How often will you review progress?</legend>
         {REVIEW_FREQUENCIES.map((option) => (
           <label key={option} className="flex items-center gap-3 text-sm">
@@ -116,6 +116,7 @@ export function GoalSettingFields({
       </div>
       <label className="flex items-start gap-3 text-sm">
         <input
+          id={`${prefix}-accepted`}
           type="checkbox"
           className="mt-0.5 size-4 shrink-0"
           checked={d.accepted}

@@ -1,5 +1,9 @@
 # Changelog
 
+## Goal submission guidance — 16 December 2026
+
+- Name missing submission fields, open the relevant editor step, and require saving edits before submitting; incomplete drafts remain saveable.
+
 ## Support conversations — 16 December 2026
 
 - Additive support_messages migration preserves the latest legacy team response and enables chronological requester/team replies until closure, with ownership/cohort checks and safe retries.

@@ -953,6 +953,27 @@
       "achievable": "Atteignable",
       "relevant": "Pertinent",
       "timeBound": "Temporellement défini"
+    },
+    "submission": {
+      "checkFields": "Complétez ces champs avant de soumettre votre objectif au mentor.",
+      "required": "Le champ « {field} » est obligatoire.",
+      "invalid": "Vérifiez le champ « {field} ».",
+      "submitting": "Envoi…",
+      "saveBeforeSubmit": "Enregistrez vos modifications dans Modifier l’objectif, puis soumettez-le au mentor.",
+      "fields": {
+        "title": "Titre de l’objectif",
+        "successMeasure": "Indicateurs de réussite",
+        "learningActivity": "Actions clés",
+        "endDate": "Date cible",
+        "support": "Soutien du mentor",
+        "supportOther": "Autre soutien",
+        "commitment": "Mesures d’engagement",
+        "reviewFrequency": "Fréquence des bilans",
+        "nextReviewDate": "Date du prochain bilan",
+        "accepted": "Confirmation du mentoré",
+        "signedDate": "Date de validation du mentoré",
+        "settingDetails": "Soutien, suivi et validation du mentoré"
+      }
     }
   },
   "sessions": {
