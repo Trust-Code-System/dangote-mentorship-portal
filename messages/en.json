@@ -1193,7 +1193,19 @@
     "handledBy": "Last handled by {name}",
     "responseLabel": "Response to the requester",
     "responseHint": "This message is shown back to the person who asked.",
-    "saveResponse": "Save & update"
+    "saveResponse": "Save & update",
+    "conversation": "Conversation",
+    "programmeTeam": "Programme team",
+    "teamAuthor": "{name} · Programme team",
+    "requesterAuthor": "Requester",
+    "legacyResponse": "Previous team response (time of last ticket update)",
+    "replyLabel": "Your reply",
+    "replyHint": "Write a reply to this ticket…",
+    "ticketClosed": "This ticket is closed. Please submit a new support request if you need further help.",
+    "reopenHint": "Reopen this ticket before sending another reply.",
+    "saveReplyStatus": "Send reply / update status",
+    "sendReply": "Send reply",
+    "replySaved": "Your update has been saved."
   },
   "pair": {
     "title": "Your pair",

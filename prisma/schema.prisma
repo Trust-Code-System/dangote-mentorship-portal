@@ -328,6 +328,7 @@ model User {
   // Experience Layer (§18 Tier 1)
   supportRequests        SupportRequest[]         @relation("SupportRequester")
   handledSupportRequests SupportRequest[]         @relation("SupportHandler")
+  supportMessages        SupportMessage[]
   reflectionEntries      ReflectionJournalEntry[]
   mentorPrivateNotes     MentorPrivateNote[]      @relation("PrivateNoteMentor")
   privateNotesAboutMe    MentorPrivateNote[]      @relation("PrivateNoteMentee")
@@ -1765,9 +1766,10 @@ model SupportRequest {
   adminResponse String?              @map("admin_response")
   resolvedAt    DateTime?            @map("resolved_at")
 
-  cohort    Cohort @relation(fields: [cohortId], references: [id])
-  requester User   @relation("SupportRequester", fields: [requesterId], references: [id])
-  handledBy User?  @relation("SupportHandler", fields: [handledById], references: [id])
+  cohort    Cohort           @relation(fields: [cohortId], references: [id])
+  requester User             @relation("SupportRequester", fields: [requesterId], references: [id])
+  handledBy User?            @relation("SupportHandler", fields: [handledById], references: [id])
+  replies   SupportMessage[]
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -1776,6 +1778,24 @@ model SupportRequest {
   @@index([cohortId])
   @@index([requesterId])
   @@map("support_requests")
+}
+
+model SupportMessage {
+  id        String   @id @default(cuid())
+  requestId String   @map("request_id")
+  authorId  String?  @map("author_id")
+  isAdmin   Boolean  @map("is_admin")
+  body      String
+  clientId  String   @map("client_id")
+  legacy    Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  request SupportRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  author  User?          @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([requestId, clientId])
+  @@index([requestId, createdAt, id])
+  @@map("support_messages")
 }
 
 // Mentee's private reflection journal (experience-layer.md §1.16). Private by

@@ -5,6 +5,7 @@ import { getSupportQueue, countOpen } from '@/features/support/data';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SupportRespondForm } from './support-respond-form';
+import { SupportConversation } from '@/features/support/conversation';
 
 const STATUS_VARIANT = {
   OPEN: 'destructive',
@@ -24,8 +25,10 @@ export default async function AdminSupportPage() {
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="font-display text-h1 font-semibold tracking-tight text-ink">{t('queueTitle')}</h1>
-        <p className="text-sm text-muted-foreground">{t('queueSubtitle', { open })}</p>
+        <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">
+          {t('queueTitle')}
+        </h1>
+        <p className="text-muted-foreground text-sm">{t('queueSubtitle', { open })}</p>
       </div>
 
       {requests.length === 0 ? (
@@ -39,27 +42,20 @@ export default async function AdminSupportPage() {
                   <CardTitle className="text-base">{t(`reason.${r.reason}`)}</CardTitle>
                   <Badge variant={STATUS_VARIANT[r.status]}>{t(`status.${r.status}`)}</Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   {r.requesterName ?? r.requesterEmail} · {r.requesterEmail}
-                  {r.cohortName ? ` · ${r.cohortName}` : ''} · {r.createdAt.toISOString().slice(0, 10)}
+                  {r.cohortName ? ` · ${r.cohortName}` : ''} ·{' '}
+                  {r.createdAt.toISOString().slice(0, 10)}
                 </p>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
-                {r.message ? (
-                  <p className="whitespace-pre-wrap">{r.message}</p>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('noMessage')}</p>
-                )}
+                <SupportConversation request={r} />
                 {r.handledByName ? (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-muted-foreground text-xs">
                     {t('handledBy', { name: r.handledByName })}
                   </p>
                 ) : null}
-                <SupportRespondForm
-                  requestId={r.id}
-                  status={r.status}
-                  initialResponse={r.adminResponse ?? ''}
-                />
+                <SupportRespondForm requestId={r.id} status={r.status} />
               </CardContent>
             </Card>
           ))}
