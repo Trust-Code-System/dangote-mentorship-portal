@@ -19,14 +19,14 @@ function req(status: SupportRequestStatus): SupportRequestView {
 }
 
 describe('countOpen', () => {
-  it('counts only OPEN requests', () => {
+  it('counts OPEN and IN_PROGRESS requests until they are resolved', () => {
     const queue = [
       req(SupportRequestStatus.OPEN),
       req(SupportRequestStatus.OPEN),
       req(SupportRequestStatus.IN_PROGRESS),
       req(SupportRequestStatus.RESOLVED),
     ];
-    expect(countOpen(queue)).toBe(2);
+    expect(countOpen(queue)).toBe(3);
   });
 
   it('is zero for an empty queue', () => {

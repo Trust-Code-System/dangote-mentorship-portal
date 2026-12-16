@@ -1193,7 +1193,19 @@
     "handledBy": "Dernier traitement par {name}",
     "responseLabel": "Réponse au demandeur",
     "responseHint": "Ce message est montré à la personne qui a fait la demande.",
-    "saveResponse": "Enregistrer et mettre à jour"
+    "saveResponse": "Enregistrer et mettre à jour",
+    "conversation": "Conversation",
+    "programmeTeam": "Équipe du programme",
+    "teamAuthor": "{name} · Équipe du programme",
+    "requesterAuthor": "Demandeur",
+    "legacyResponse": "Réponse précédente de l’équipe (date de dernière mise à jour du ticket)",
+    "replyLabel": "Votre réponse",
+    "replyHint": "Écrivez une réponse à ce ticket…",
+    "ticketClosed": "Ce ticket est clôturé. Créez une nouvelle demande si vous avez besoin d’aide.",
+    "reopenHint": "Rouvrez ce ticket avant d’envoyer une autre réponse.",
+    "saveReplyStatus": "Envoyer / mettre à jour le statut",
+    "sendReply": "Envoyer la réponse",
+    "replySaved": "Votre mise à jour a été enregistrée."
   },
   "pair": {
     "title": "Votre binôme",

@@ -4,6 +4,8 @@ import { getMyRequests } from '@/features/support/data';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SupportForm } from './support-form';
+import { SupportConversation } from '@/features/support/conversation';
+import { SupportReplyForm } from '@/features/support/reply-form';
 
 const STATUS_VARIANT = {
   OPEN: 'outline',
@@ -23,7 +25,7 @@ export default async function SupportPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-h1 font-semibold tracking-tight text-ink">{t('title')}</h1>
+        <h1 className="font-display text-h1 text-ink font-semibold tracking-tight">{t('title')}</h1>
         <p className="text-muted-foreground">{t('subtitle')}</p>
       </div>
 
@@ -48,20 +50,13 @@ export default async function SupportPage() {
                   <CardTitle className="text-base">{t(`reason.${r.reason}`)}</CardTitle>
                   <Badge variant={STATUS_VARIANT[r.status]}>{t(`status.${r.status}`)}</Badge>
                 </div>
-                <p className="text-xs text-muted-foreground">{r.createdAt.toISOString().slice(0, 10)}</p>
+                <p className="text-muted-foreground text-xs">
+                  {r.createdAt.toISOString().slice(0, 10)}
+                </p>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
-                {r.message ? <p className="whitespace-pre-wrap">{r.message}</p> : null}
-                {r.adminResponse ? (
-                  <div className="rounded border bg-muted/30 p-2">
-                    <p className="text-xs font-medium uppercase text-muted-foreground">
-                      {t('adminResponse')}
-                    </p>
-                    <p className="whitespace-pre-wrap">{r.adminResponse}</p>
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('awaitingResponse')}</p>
-                )}
+                <SupportConversation request={r} />
+                <SupportReplyForm requestId={r.id} status={r.status} />
               </CardContent>
             </Card>
           ))

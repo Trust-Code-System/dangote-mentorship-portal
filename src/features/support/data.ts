@@ -1,5 +1,10 @@
 import 'server-only';
-import { CohortStatus, type SupportRequestReason, type SupportRequestStatus } from '@prisma/client';
+import {
+  CohortStatus,
+  type Prisma,
+  type SupportRequestReason,
+  type SupportRequestStatus,
+} from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { ADMIN_ROLES } from '@/lib/auth/roles';
 import { adminCohortFilter, type SessionUser } from '@/lib/auth/rbac';
@@ -45,10 +50,12 @@ function toView(row: {
   status: SupportRequestStatus;
   adminResponse: string | null;
   createdAt: Date;
+  updatedAt: Date;
   resolvedAt: Date | null;
   requester: { name: string | null; email: string };
   cohort: { name: string } | null;
   handledBy: { name: string | null } | null;
+  replies: NonNullable<SupportRequestView['replies']>;
 }): SupportRequestView {
   return {
     id: row.id,
@@ -62,6 +69,21 @@ function toView(row: {
     handledByName: row.handledBy?.name ?? null,
     createdAt: row.createdAt,
     resolvedAt: row.resolvedAt,
+    // Also covers legacy rows created by an older server during a rolling deploy.
+    replies:
+      row.adminResponse?.trim() && !row.replies.some((reply) => reply.legacy)
+        ? [
+            {
+              id: `legacy-support-${row.id}`,
+              body: row.adminResponse,
+              isAdmin: true,
+              legacy: true,
+              createdAt: row.updatedAt,
+              author: row.handledBy,
+            },
+            ...row.replies,
+          ]
+        : row.replies,
   };
 }
 
@@ -69,7 +91,18 @@ const detailInclude = {
   requester: { select: { name: true, email: true } },
   cohort: { select: { name: true } },
   handledBy: { select: { name: true } },
-} as const;
+  replies: {
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      body: true,
+      isAdmin: true,
+      legacy: true,
+      createdAt: true,
+      author: { select: { name: true } },
+    },
+  },
+} satisfies Prisma.SupportRequestInclude;
 
 /**
  * Admin queue: open requests first, then most recent. Confined to the cohorts the
@@ -78,7 +111,7 @@ const detailInclude = {
 export async function getSupportQueue(admin: SessionUser): Promise<SupportRequestView[]> {
   const rows = await prisma.supportRequest.findMany({
     where: { deletedAt: null, ...adminCohortFilter(admin) },
-    orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+    orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }, { id: 'asc' }],
     include: detailInclude,
     take: 200,
   });

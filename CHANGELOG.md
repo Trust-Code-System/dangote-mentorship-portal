@@ -1,5 +1,9 @@
 # Changelog
 
+## Support conversations — 16 December 2026
+
+- Additive support_messages migration preserves the latest legacy team response and enables chronological requester/team replies until closure, with ownership/cohort checks and safe retries.
+
 ## 2026/2027 stream — 16 November 2026
 
 - Adds role-specific source review forms, coordinator-only confidential follow-up, and updated goal-setting details. Additive migration adds `goals.setting_details` and `form_responses.subject_mentee_id` so mentor reviews remain separate for each mentee; existing records are preserved.

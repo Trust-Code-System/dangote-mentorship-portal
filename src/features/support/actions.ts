@@ -84,6 +84,8 @@ const respondSchema = z.object({
   requestId: z.string().cuid(),
   status: z.nativeEnum(SupportRequestStatus),
   adminResponse: z.string().trim().max(4000).optional().or(z.literal('')),
+  clientId: z.string().uuid(),
+  expectedStatus: z.nativeEnum(SupportRequestStatus),
 });
 
 export async function respondToSupportRequest(
@@ -101,38 +103,21 @@ export async function respondToSupportRequest(
       requestId: formData.get('requestId'),
       status: formData.get('status'),
       adminResponse: formData.get('adminResponse') ?? '',
+      clientId: formData.get('clientId'),
+      expectedStatus: formData.get('expectedStatus'),
     });
 
-    const request = await prisma.supportRequest.findUnique({ where: { id: data.requestId } });
-    if (!request || request.deletedAt) {
-      return fail({ code: 'NOT_FOUND', message: 'Support request not found.' });
-    }
-    assertCohortAccess(user, request.cohortId);
-
-    const adminResponse = emptyToNull(data.adminResponse) ?? request.adminResponse;
-    // Re-saving an unchanged request must not create another response alert.
-    if (request.status === data.status && request.adminResponse === adminResponse) {
-      return ok({ id: request.id });
-    }
-
-    const resolving = data.status === SupportRequestStatus.RESOLVED;
-    await prisma.supportRequest.update({
-      where: { id: request.id },
-      data: {
-        status: data.status,
-        adminResponse,
-        handledById: user.id,
-        resolvedAt: resolving ? (request.resolvedAt ?? new Date()) : null,
-      },
-    });
-    await writeAuditLog({
-      actorId: user.id,
-      cohortId: request.cohortId,
-      action: 'support_request.updated',
-      entityType: 'SupportRequest',
-      entityId: request.id,
-      metadata: { status: data.status },
-    });
+    const result = await updateConversation(
+      user,
+      data.requestId,
+      emptyToNull(data.adminResponse),
+      data.clientId,
+      data.status,
+      data.expectedStatus,
+    );
+    if (!result.ok) return result;
+    const { request, changed } = result.data;
+    if (!changed) return ok({ id: request.id });
 
     // Let the requester know the team responded (§1.10).
     await notify({
@@ -148,6 +133,165 @@ export async function respondToSupportRequest(
   } catch (error) {
     return mapActionError(error);
   }
+}
+
+async function updateConversation(
+  user: Awaited<ReturnType<typeof requireUser>>,
+  requestId: string,
+  body: string | null,
+  clientId: string,
+  status?: SupportRequestStatus,
+  expectedStatus?: SupportRequestStatus,
+) {
+  const admin = hasAnyRole(user, ADMIN_ROLES);
+  return prisma.$transaction(async (tx) => {
+    const request = await tx.supportRequest.findUnique({ where: { id: requestId } });
+    if (!request || request.deletedAt || (!admin && request.requesterId !== user.id)) {
+      return fail({ code: 'NOT_FOUND', message: 'Support request not found.' });
+    }
+    if (admin) assertCohortAccess(user, request.cohortId);
+    const prior = await tx.supportMessage.findUnique({
+      where: { requestId_clientId: { requestId, clientId } },
+    });
+    if (prior) {
+      if (prior.authorId !== user.id || prior.body !== body)
+        return fail({
+          code: 'CONFLICT',
+          message: 'This reply changed. Please reload and try again.',
+        });
+      return ok({ request, changed: false });
+    }
+    if (admin && expectedStatus && request.status !== expectedStatus) {
+      return fail({
+        code: 'CONFLICT',
+        message: 'This ticket changed. Reload the page and try again.',
+      });
+    }
+    if (body && request.status === SupportRequestStatus.RESOLVED) {
+      return fail({
+        code: 'CONFLICT',
+        message: 'This ticket is closed. The programme team must reopen it before further replies.',
+      });
+    }
+    const next = admin && status ? status : request.status;
+    if (!body && next === request.status) return ok({ request, changed: false });
+    // The conditional parent update serializes replies with closure/reopening.
+    // If another action changed the status, append nothing and preserve the draft.
+    const updated = await tx.supportRequest.updateMany({
+      where: { id: request.id, deletedAt: null, status: request.status },
+      data: {
+        status: next,
+        updatedAt: new Date(),
+        ...(admin
+          ? {
+              handledById: user.id,
+              resolvedAt:
+                next === SupportRequestStatus.RESOLVED ? (request.resolvedAt ?? new Date()) : null,
+            }
+          : {}),
+      },
+    });
+    if (updated.count !== 1)
+      return fail({
+        code: 'CONFLICT',
+        message: 'This ticket changed. Reload the page and try again.',
+      });
+    // A concurrent retry may have waited on the parent row above.
+    const duplicate = await tx.supportMessage.findUnique({
+      where: { requestId_clientId: { requestId, clientId } },
+    });
+    if (duplicate) {
+      if (duplicate.authorId !== user.id || duplicate.body !== body)
+        throw new Error('Concurrent support reply token conflict');
+      return ok({ request, changed: false });
+    }
+    // Preserve a legacy response written after the migration (for example by
+    // an older instance during a rolling deploy), before changing its timestamp.
+    if (request.adminResponse?.trim())
+      await tx.supportMessage.upsert({
+        where: { requestId_clientId: { requestId, clientId: 'legacy' } },
+        update: {},
+        create: {
+          requestId,
+          clientId: 'legacy',
+          authorId: request.handledById,
+          isAdmin: true,
+          legacy: true,
+          body: request.adminResponse,
+          createdAt: request.updatedAt,
+        },
+      });
+    if (body)
+      await tx.supportMessage.create({
+        data: {
+          requestId,
+          authorId: user.id,
+          isAdmin: admin,
+          body,
+          clientId,
+          createdAt: new Date(),
+        },
+      });
+    await writeAuditLog(
+      {
+        actorId: user.id,
+        cohortId: request.cohortId,
+        action: body ? 'support_request.replied' : 'support_request.updated',
+        entityType: 'SupportRequest',
+        entityId: request.id,
+        metadata: { status: next, role: admin ? 'team' : 'requester' },
+      },
+      tx,
+    );
+    return ok({ request, changed: true });
+  });
+}
+
+const replySchema = z.object({
+  requestId: z.string().cuid(),
+  message: z.string().trim().min(1).max(4000),
+  clientId: z.string().uuid(),
+});
+
+export async function replyToSupportRequest(
+  formData: FormData,
+): Promise<ActionResult<{ id: string }>> {
+  try {
+    const user = await requireUser();
+    const data = replySchema.parse(Object.fromEntries(formData));
+    const result = await updateConversation(user, data.requestId, data.message, data.clientId);
+    if (!result.ok) return result;
+    if (result.data.changed) {
+      const { request } = result.data;
+      if (hasAnyRole(user, ADMIN_ROLES)) {
+        await notify({
+          userId: request.requesterId,
+          type: 'support_responded',
+          link: '/support',
+          cohortId: request.cohortId,
+        });
+      } else {
+        await notifyMany(await getAdminUserIds(), {
+          type: 'support_received',
+          params: { reason: request.reason },
+          link: '/admin/support',
+          cohortId: request.cohortId,
+        });
+      }
+      revalidatePath('/support');
+      revalidatePath('/admin/support');
+    }
+    return ok({ id: data.requestId });
+  } catch (error) {
+    return mapActionError(error);
+  }
+}
+
+export async function replyToSupportRequestForm(
+  _prev: SupportActionState,
+  formData: FormData,
+): Promise<SupportActionState> {
+  return replyToSupportRequest(formData);
 }
 
 // ── useActionState wrappers ─────────────────────────────────────────────────

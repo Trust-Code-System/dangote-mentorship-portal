@@ -16,8 +16,16 @@ export interface SupportRequestView {
   handledByName: string | null;
   createdAt: Date;
   resolvedAt: Date | null;
+  replies?: Array<{
+    id: string;
+    body: string;
+    isAdmin: boolean;
+    legacy: boolean;
+    createdAt: Date;
+    author: { name: string | null } | null;
+  }>;
 }
 
 export function countOpen(requests: SupportRequestView[]): number {
-  return requests.filter((r) => r.status === SupportRequestStatus.OPEN).length;
+  return requests.filter((r) => r.status !== SupportRequestStatus.RESOLVED).length;
 }
