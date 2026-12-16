@@ -3,10 +3,10 @@
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { revalidateMentorshipProgress } from '@/features/journey/revalidate';
-import { getLocale } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { z } from 'zod';
 import { GoalStage, GoalStatus, RoleName } from '@prisma/client';
-import { goalSettingReady } from './setting-schema';
+import { goalSubmissionIssues, SUBMISSION_FIELDS } from './submission';
 import { goalSaveSchema } from './save-schema';
 import { prisma } from '@/lib/db/prisma';
 import { requireUser } from '@/lib/auth/rbac';
@@ -313,17 +313,22 @@ export async function submitGoal(formData: FormData): Promise<ActionResult<{ id:
       },
       select: { id: true },
     });
-    if (
-      updatedForm &&
-      (!goalSettingReady(goal.settingDetails) ||
-        !goal.learningActivity ||
-        !goal.endDate ||
-        !goal.successMeasure)
-    ) {
+    const issues = updatedForm ? goalSubmissionIssues(goal) : [];
+    if (issues.length) {
+      const t = await getTranslations('goals');
       return fail({
         code: 'VALIDATION',
-        message:
-          'Complete the goal, actions, deadline, success indicators, follow-up and mentee sign-off before submitting.',
+        message: t('submission.checkFields'),
+        fieldErrors: Object.fromEntries(
+          issues.map(({ field, reason }) => [
+            field,
+            [
+              t(`submission.${reason}`, {
+                field: t(`submission.fields.${SUBMISSION_FIELDS[field].label}`),
+              }),
+            ],
+          ]),
+        ),
       });
     }
 

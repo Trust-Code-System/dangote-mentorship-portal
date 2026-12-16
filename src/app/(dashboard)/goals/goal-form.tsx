@@ -1,6 +1,15 @@
 'use client';
 
-import { useActionState, useEffect, useRef, useState, useTransition } from 'react';
+import {
+  useActionState,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  useTransition,
+  type Ref,
+} from 'react';
+import { isGoalSubmissionField, SUBMISSION_FIELDS } from '@/features/goals/submission';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
@@ -125,6 +134,8 @@ const EMPTY: Values = {
   settingDetails: '',
 };
 
+export type GoalFormControl = { focusField: (field: string) => void };
+
 // Mentee goal form (CLAUDE.md §7). Autosaves a draft so work is never lost
 // (experience-layer.md §1.11), and offers the Goal Coach (§9.2) as an editable
 // suggestion — the mentee always stays in control of what is saved.
@@ -136,6 +147,8 @@ export function GoalForm({
   enableDraft = false,
   extended = false,
   preview = false,
+  controlRef,
+  onDirtyChange,
 }: {
   mode: 'create' | 'edit';
   goalId?: string;
@@ -144,6 +157,8 @@ export function GoalForm({
   enableDraft?: boolean;
   extended?: boolean;
   preview?: boolean;
+  controlRef?: Ref<GoalFormControl>;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useTranslations('goals');
   const tc = useTranslations('common');
@@ -153,17 +168,37 @@ export function GoalForm({
   const [values, setValues] = useState<Values>({ ...EMPTY, ...normalize(initial) });
   const [activeStep, setActiveStep] = useState(0);
   const [validationError, setValidationError] = useState<ActionError | null>(null);
-  const [focusTarget, setFocusTarget] = useState<{ field: keyof Values } | null>(null);
+  const [focusTarget, setFocusTarget] = useState<{ field: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const submittedValues = useRef<Values | null>(null);
   const [state, action, pending] = useActionState<GoalActionState, FormData>(saveGoalForm, null);
   const error = validationError ?? (state && !state.ok ? state.error : null);
   const formKey = mode === 'edit' && goalId ? `goal:${goalId}` : 'goal:new';
 
   useEffect(() => {
     if (!focusTarget) return;
-    const field = document.getElementById(`${formKey}-${focusTarget.field}`);
-    if (field && formRef.current?.contains(field)) field.focus();
-    else formRef.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
+    const suffix = isGoalSubmissionField(focusTarget.field)
+      ? SUBMISSION_FIELDS[focusTarget.field].suffix
+      : focusTarget.field;
+    const field = document.getElementById(`${formKey}-${suffix}`);
+    if (!field || !formRef.current?.contains(field)) {
+      formRef.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
+      return;
+    }
+    let cancelled = false;
+    const details = field.closest('details');
+    const focus = () => {
+      if (!cancelled && field.isConnected && (!details || details.open)) field.focus();
+    };
+    // The shell animates details-content with overflow clipping. A field deep
+    // in the mobile form cannot receive focus until that opening completes.
+    const animations = details?.getAnimations?.({ subtree: true }) ?? [];
+    if (animations.length)
+      void Promise.allSettled(animations.map((animation) => animation.finished)).then(focus);
+    else focus();
+    return () => {
+      cancelled = true;
+    };
   }, [activeStep, focusTarget, formKey]);
 
   const { status: draftStatus, clear } = useFormDraft({
@@ -180,6 +215,12 @@ export function GoalForm({
   // updated goal appears in the list.
   useEffect(() => {
     if (!state?.ok) return;
+    onDirtyChange?.(
+      submittedValues.current !== null &&
+        Object.keys(EMPTY).some(
+          (key) => values[key as keyof Values] !== submittedValues.current?.[key as keyof Values],
+        ),
+    );
     if (enableDraft) void clear();
     router.refresh();
     if (mode !== 'create') return;
@@ -199,14 +240,17 @@ export function GoalForm({
   function set<K extends keyof Values>(key: K, value: string) {
     setValues((v) => ({ ...v, [key]: value }));
     setValidationError(null);
+    onDirtyChange?.(true);
   }
 
   function goToField(field: string) {
-    if (!(field in FIELD_STEPS)) return;
-    const key = field as keyof Values;
-    setActiveStep(FIELD_STEPS[key]);
-    setFocusTarget({ field: key });
+    if (isGoalSubmissionField(field)) setActiveStep(SUBMISSION_FIELDS[field].step);
+    else if (field in FIELD_STEPS) setActiveStep(FIELD_STEPS[field as keyof Values]);
+    else return;
+    setFocusTarget({ field });
   }
+
+  useImperativeHandle(controlRef, () => ({ focusField: goToField }));
 
   function validate(step?: number) {
     const result = goalSaveSchema.safeParse(values);
@@ -214,11 +258,14 @@ export function GoalForm({
       setValidationError(null);
       return true;
     }
-    const fieldErrors = Object.fromEntries(
-      Object.entries(result.error.flatten().fieldErrors).filter(
-        ([field]) => step === undefined || FIELD_STEPS[field as keyof Values] === step,
-      ),
-    );
+    const fieldErrors: Record<string, string[]> = {};
+    for (const issue of result.error.issues) {
+      const field = issue.path.join('.');
+      const fieldStep = isGoalSubmissionField(field)
+        ? SUBMISSION_FIELDS[field].step
+        : FIELD_STEPS[issue.path[0] as keyof Values];
+      if (step === undefined || fieldStep === step) (fieldErrors[field] ??= []).push(issue.message);
+    }
     const firstField = Object.keys(fieldErrors)[0];
     if (!firstField) return true;
     setValidationError({ code: 'VALIDATION', message: t('checkFields'), fieldErrors });
@@ -238,6 +285,7 @@ export function GoalForm({
   function applySuggestion() {
     const s = coach?.suggestion;
     if (!s) return;
+    onDirtyChange?.(true);
     setValues((v) => ({
       ...v,
       title: s.title || v.title,
@@ -253,6 +301,7 @@ export function GoalForm({
       noValidate
       onSubmit={(event) => {
         if (preview || !validate()) event.preventDefault();
+        else submittedValues.current = values;
       }}
       className="space-y-5"
     >
@@ -447,15 +496,15 @@ export function GoalForm({
               className="block text-left underline underline-offset-2"
               onClick={() => goToField(field)}
             >
-              {field === 'settingDetails'
-                ? t('settingDetails')
+              {isGoalSubmissionField(field)
+                ? t(`submission.fields.${SUBMISSION_FIELDS[field].label}`)
                 : field in FIELD_STEPS
                   ? t(
                       field === 'title'
                         ? 'titleField'
                         : (field as Exclude<keyof Values, 'title' | 'settingDetails'>),
                     )
-                  : field}
+                  : t('settingDetails')}
               : {messages.join(' ')}
             </button>
           ))}
@@ -466,6 +515,10 @@ export function GoalForm({
         <p role="status" className="text-green-strong text-sm">
           {t('savedDraft')}
         </p>
+      ) : null}
+
+      {mode === 'edit' && extended ? (
+        <p className="text-ink-3 text-sm">{t('submission.saveBeforeSubmit')}</p>
       ) : null}
 
       <div className="border-border flex items-center justify-between border-t pt-4">

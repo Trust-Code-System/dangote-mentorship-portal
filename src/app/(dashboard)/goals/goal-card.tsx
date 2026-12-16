@@ -7,12 +7,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { StageTimeline } from './stage-timeline';
-import { GoalForm } from './goal-form';
+import { GoalEditControls } from './goal-edit-controls';
 import { ReviewForm } from './review-form';
 import { EvidenceUpload } from './evidence-upload';
 import { parseGoalSettingDetails } from '@/features/goals/setting-schema';
-import { SubmitGoal } from './submit-goal';
-import { DeleteGoalDraft } from './delete-goal-draft';
 
 function fmtDate(d: Date | null): string {
   return d ? d.toISOString().slice(0, 10) : '—';
@@ -156,40 +154,25 @@ export async function GoalCard({
 
         {/* Mentee controls */}
         {viewer === 'mentee' && editable ? (
-          <div className="space-y-2 border-t pt-3">
-            <details>
-              <summary className="cursor-pointer text-sm font-medium">{t('editGoal')}</summary>
-              <div className="pt-3">
-                <GoalForm
-                  mode="edit"
-                  goalId={goal.id}
-                  extended={extended || Boolean(setting)}
-                  initial={{
-                    title: goal.title,
-                    competency: goal.competency,
-                    whyMatters: goal.whyMatters,
-                    currentLevel: goal.currentLevel,
-                    desiredLevel: goal.desiredLevel,
-                    learningActivity: goal.learningActivity,
-                    successMeasure: goal.successMeasure,
-                    startDate: goal.startDate ? fmtDate(goal.startDate) : '',
-                    endDate: goal.endDate ? fmtDate(goal.endDate) : '',
-                    settingDetails: goal.settingDetails ? JSON.stringify(goal.settingDetails) : '',
-                  }}
-                />
-              </div>
-            </details>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
-              <SubmitGoal goalId={goal.id} label={t('submitForReview')} />
-              {goal.status === GoalStatus.DRAFT ? (
-                <DeleteGoalDraft
-                  goalId={goal.id}
-                  title={goal.title}
-                  updatedAt={goal.updatedAt.toISOString()}
-                />
-              ) : null}
-            </div>
-          </div>
+          <GoalEditControls
+            goalId={goal.id}
+            title={goal.title}
+            updatedAt={goal.updatedAt.toISOString()}
+            draft={goal.status === GoalStatus.DRAFT}
+            extended={extended || Boolean(setting)}
+            initial={{
+              title: goal.title,
+              competency: goal.competency,
+              whyMatters: goal.whyMatters,
+              currentLevel: goal.currentLevel,
+              desiredLevel: goal.desiredLevel,
+              learningActivity: goal.learningActivity,
+              successMeasure: goal.successMeasure,
+              startDate: goal.startDate ? fmtDate(goal.startDate) : '',
+              endDate: goal.endDate ? fmtDate(goal.endDate) : '',
+              settingDetails: goal.settingDetails ? JSON.stringify(goal.settingDetails) : '',
+            }}
+          />
         ) : null}
 
         {viewer === 'mentee' && goal.status === GoalStatus.SUBMITTED ? (

@@ -168,6 +168,69 @@ test.describe.serial('goal submission regression', () => {
       }
     });
 
+    test(`opens a missing next review date and submits after it is saved at ${viewport.width}px`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(120_000);
+      const title = `Complete follow-up date at ${viewport.width}px`;
+      const goal = await db.goal.create({
+        data: {
+          cohortId,
+          menteeId: mentee.id,
+          title,
+          learningActivity: 'Review milestones with my mentor',
+          successMeasure: 'Complete every milestone',
+          endDate: new Date('2027-02-01'),
+          settingDetails: {
+            support: ['Coaching and guidance'],
+            commitment: 'Review each meeting',
+            reviewFrequency: 'At each mentorship meeting',
+            nextReviewDate: '',
+            accepted: true,
+            signedDate: '2026-12-16',
+          },
+        },
+      });
+      await page.setViewportSize(viewport);
+      await signInForAudit(page, mentee.email, process.env.SEED_DEFAULT_PASSWORD!);
+      await page.goto('/goals');
+      const card = page
+        .locator('.shadow-elevation')
+        .filter({ has: page.getByText(title, { exact: true }) });
+      await card.getByRole('button', { name: 'Submit for mentor review', exact: true }).click();
+      await expect(card.getByRole('alert')).toContainText('Next review date is required.');
+      await expect(card.getByLabel('Next review date', { exact: true })).toBeFocused();
+      await expect(card.getByLabel('Target date', { exact: true })).toHaveValue('2027-02-01');
+      await expect(
+        card.getByRole('checkbox', { name: 'I confirm these goals and actions as the mentee.' }),
+      ).toBeChecked();
+      expect((await db.goal.findUniqueOrThrow({ where: { id: goal.id } })).status).toBe('DRAFT');
+      await card.screenshot({
+        path: testInfo.outputPath('missing-review-date.png'),
+        animations: 'disabled',
+      });
+      await card.getByLabel('Next review date', { exact: true }).fill('2027-01-10');
+      await expect(
+        card.getByRole('button', { name: 'Submit for mentor review', exact: true }),
+      ).toBeDisabled();
+      await card.getByRole('button', { name: 'Save changes', exact: true }).click();
+      await expect(card.getByRole('status')).toContainText('Goal saved as a draft');
+      await expect(card.getByRole('alert')).toHaveCount(0);
+      await page.reload();
+      await card.getByRole('button', { name: 'Submit for mentor review', exact: true }).click();
+      await expect(card).toContainText("Submitted — awaiting your mentor's review.");
+      const submitted = await db.goal.findUniqueOrThrow({ where: { id: goal.id } });
+      expect(submitted.status).toBe('SUBMITTED');
+      expect(submitted.learningActivity).toBe(goal.learningActivity);
+      expect(submitted.settingDetails).toMatchObject({
+        nextReviewDate: '2027-01-10',
+        accepted: true,
+      });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      );
+    });
+
     test(`confirms and permanently deletes only the selected draft at ${viewport.width}px`, async ({
       page,
     }, testInfo) => {

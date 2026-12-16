@@ -953,6 +953,27 @@
       "achievable": "Achievable",
       "relevant": "Relevant",
       "timeBound": "Time-bound"
+    },
+    "submission": {
+      "checkFields": "Complete these fields before submitting for mentor review.",
+      "required": "{field} is required.",
+      "invalid": "Check {field}.",
+      "submitting": "Submitting…",
+      "saveBeforeSubmit": "Save your changes in Edit goal, then submit for mentor review.",
+      "fields": {
+        "title": "Goal title",
+        "successMeasure": "How success is measured",
+        "learningActivity": "Key actions",
+        "endDate": "Target date",
+        "support": "Mentor support",
+        "supportOther": "Other support",
+        "commitment": "Commitment steps",
+        "reviewFrequency": "Review frequency",
+        "nextReviewDate": "Next review date",
+        "accepted": "Mentee confirmation",
+        "signedDate": "Mentee sign-off date",
+        "settingDetails": "Support, follow-up and mentee sign-off"
+      }
     }
   },
   "sessions": {
