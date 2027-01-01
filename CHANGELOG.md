@@ -1,5 +1,9 @@
 # Changelog
 
+## Remove passwords from the repository — 1 January 2027
+
+- Removed the seed password printed in the README and the literals in CI and E2E tests. CI now generates a throwaway password per run; E2E requires `SEED_DEFAULT_PASSWORD`.
+
 ## Goal submission guidance — 16 December 2026
 
 - Name missing submission fields, open the relevant editor step, and require saving edits before submitting; incomplete drafts remain saveable.

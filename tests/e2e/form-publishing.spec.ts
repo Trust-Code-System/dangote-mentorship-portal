@@ -1,3 +1,5 @@
+import { seedPassword } from './helpers/seed-password';
+import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
@@ -24,7 +26,7 @@ test('publishing and unpublishing a review changes the participant screen', asyn
       },
     });
     cohortId = cohort.id;
-    const password = 'PublishingTest!2026';
+    const password = randomUUID();
     const mentor = await db.user.create({
       data: { email: `publishing-mentor-${cohort.id}@example.test`, name: 'Publishing mentor' },
     });
@@ -76,7 +78,7 @@ test('publishing and unpublishing a review changes the participant screen', asyn
     await expect(
       participant.getByText("Your review isn't open yet", { exact: true }),
     ).toBeVisible();
-    await signInForAudit(page, 'admin@dangote.com', 'ChangeMe!2026');
+    await signInForAudit(page, 'admin@dangote.com', seedPassword());
     await page.goto(`/admin/forms?cohort=${cohortId}`);
     await page.getByRole('button', { name: 'Activate', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Deactivate', exact: true })).toBeVisible();

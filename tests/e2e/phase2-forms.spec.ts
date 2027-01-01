@@ -1,3 +1,4 @@
+import { seedPassword } from './helpers/seed-password';
 import { test, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { PHASE2_FORMS } from '../../src/features/forms/phase2-catalogue';
@@ -47,7 +48,7 @@ test.describe('2026/2027 source forms', () => {
     test(`${source.code} shows source sections, dates and declaration without saving`, async ({
       page,
     }) => {
-      await signInForAudit(page, 'admin@dangote.com', 'ChangeMe!2026');
+      await signInForAudit(page, 'admin@dangote.com', seedPassword());
       const before = await db.formResponse.count({ where: { formId: ids.get(source.code)! } });
       await page.goto(`/admin/forms/${ids.get(source.code)}/preview`);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(source.title);
@@ -66,7 +67,7 @@ test.describe('2026/2027 source forms', () => {
   test('cohort catalogue and goal preview preserve data and ordinary admins cannot open confidential follow-up', async ({
     page,
   }) => {
-    await signInForAudit(page, 'admin@dangote.com', 'ChangeMe!2026');
+    await signInForAudit(page, 'admin@dangote.com', seedPassword());
     await page.goto(`/admin/forms?cohort=${cohortId}`);
     for (const f of PHASE2_FORMS)
       await expect(page.getByRole('heading', { name: f.title, exact: true })).toBeVisible();
@@ -106,7 +107,7 @@ test.describe('2026/2027 source forms', () => {
     });
     await db.cohort.update({ where: { id: cohortId }, data: { status: 'ACTIVE' } });
     try {
-      await signInForAudit(page, 'admin@dangote.com', 'ChangeMe!2026');
+      await signInForAudit(page, 'admin@dangote.com', seedPassword());
       await page.goto('/admin/assessments?type=QUARTERLY');
       await expect(
         page.getByRole('heading', { name: 'Monthly meeting forms', exact: true }),

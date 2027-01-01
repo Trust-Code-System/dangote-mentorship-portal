@@ -1,11 +1,11 @@
+import { seedPassword } from './helpers/seed-password';
 import { signInForAudit } from './helpers/session';
 import { expect, test, type Page } from '@playwright/test';
 
 const adminEmail = process.env.SEED_SUPER_ADMIN_EMAIL ?? 'admin@dangote.com';
-const password = process.env.SEED_DEFAULT_PASSWORD ?? 'ChangeMe123!';
 
 async function signIn(page: Page) {
-  await signInForAudit(page, adminEmail, password);
+  await signInForAudit(page, adminEmail, seedPassword());
 }
 
 async function openActiveCohort(page: Page) {
