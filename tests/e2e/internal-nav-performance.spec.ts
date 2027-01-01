@@ -1,3 +1,4 @@
+import { seedPassword } from './helpers/seed-password';
 import { signInForAudit } from './helpers/session';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
@@ -6,7 +7,6 @@ import path from 'node:path';
 // Sidebar navigation timings for the authenticated admin shell. Measures click →
 // URL change and click → meaningful heading. Does not remove any features.
 const ADMIN_EMAIL = process.env.SEED_SUPER_ADMIN_EMAIL ?? 'admin@dangote.com';
-const ADMIN_PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? 'ChangeMe!2026';
 
 const ADMIN_ROUTES: { key: string; href: string; heading: RegExp }[] = [
   { key: 'matching', href: '/admin/matching', heading: /match/i },
@@ -29,7 +29,7 @@ type TimingRow = {
 };
 
 async function signInAsAdmin(page: import('@playwright/test').Page) {
-  await signInForAudit(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+  await signInForAudit(page, ADMIN_EMAIL, seedPassword());
 }
 
 test.describe('authenticated sidebar navigation performance', () => {

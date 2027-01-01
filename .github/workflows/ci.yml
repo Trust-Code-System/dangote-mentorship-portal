@@ -62,7 +62,6 @@ jobs:
       AUTH_URL: http://localhost:3001
       AUTH_TRUST_HOST: 'true'
       SEED_SUPER_ADMIN_EMAIL: admin@dangote.com
-      SEED_DEFAULT_PASSWORD: ChangeMe!2026
     steps:
       - uses: actions/checkout@v7
 
@@ -79,6 +78,13 @@ jobs:
 
       - name: Apply migrations
         run: npx prisma migrate deploy
+
+      # A fresh password for each run, so none is stored in the repository.
+      - name: Generate a throwaway seed password
+        run: |
+          password="$(openssl rand -base64 24)"
+          echo "::add-mask::$password"
+          echo "SEED_DEFAULT_PASSWORD=$password" >> "$GITHUB_ENV"
 
       # Uses the package.json `prisma.seed` command (no --env-file), so the
       # ambient CI env vars above provide DATABASE_URL.

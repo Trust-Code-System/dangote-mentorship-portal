@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { PrismaClient } from '@prisma/client';
 import { generateInviteToken } from '@/lib/auth/invite';
@@ -29,10 +30,11 @@ test('a new participant can accept an invitation and commit its audit record', a
         expiresAt: new Date(Date.now() + 3_600_000),
       },
     });
+    const password = randomUUID();
     await page.goto(`/invite/${token}`);
     await page.getByLabel('Full name', { exact: true }).fill('Invitation Test Participant');
-    await page.getByLabel('Password', { exact: true }).fill('Isolated-CI-account-2026!');
-    await page.getByLabel('Confirm password', { exact: true }).fill('Isolated-CI-account-2026!');
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByLabel('Confirm password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Activate account', exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard\/mentee/, { timeout: 30_000 });
     const user = await db.user.findUniqueOrThrow({ where: { email } });
